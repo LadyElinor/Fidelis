@@ -171,6 +171,28 @@ def _validate_import_receipt(component: str, row: dict[str, str]) -> list[str]:
     expected_row_digest = sha256_hex_bytes(canonical_json_bytes(row))
     if row_digest != expected_row_digest:
         failures.append(f"import receipt manifest row digest mismatch for {component}")
+    live = _live_tree_hash(row["prefix"])
+    if payload.get("mode") == "reconcile":
+        revision = payload.get("fidelis_commit", "")
+        if not isinstance(revision, str) or not COMMIT_RE.fullmatch(revision) or not live:
+            return failures + [f"invalid reconciliation revision for {component}"]
+        try:
+            _git("merge-base", "--is-ancestor", revision, "HEAD")
+            recorded = _git("rev-parse", revision + ":" + row["prefix"])
+            actual = _git("diff-tree", "-r", "--no-renames", "--raw", "--no-abbrev",
+                          row["tree"], live).splitlines()
+            _git("diff", "--exit-code", "HEAD", "--", row["prefix"])
+            if live != recorded or live != payload.get("reconciled_tree") or actual != payload.get("local_delta"):
+                failures.append(f"reconciled tree or local delta mismatch for {component}")
+            if component == "trusted-runtime" and live != row["tree"]:
+                failures.append("runtime must match upstream exactly")
+            previous = json.loads(_git("show", revision + ":" + path.relative_to(ROOT).as_posix()))
+            if previous.get("receipt_digest") != previous_digest:
+                failures.append(f"reconciliation predecessor mismatch for {component}")
+        except (subprocess.CalledProcessError, ValueError):
+            failures.append(f"unverifiable reconciliation for {component}")
+    elif row["tree"] != live:
+        failures.append(f"imported source manifest tree mismatch for {component}")
     return failures
 
 
@@ -291,8 +313,6 @@ def main() -> int:
             live_tree = _live_tree_hash(expected_prefix)
             if live_tree is None:
                 failures.append(f"unable to resolve live tree hash for required component: {component} ({expected_prefix})")
-            elif row["tree"] != live_tree:
-                failures.append(f"imported source manifest tree mismatch for {component}: expected live tree {live_tree!r}, got {row['tree']!r}")
             failures.extend(_validate_import_receipt(component, row))
 
         expected_prefixes = {registry[component]["prefix"] for component in required_imported if component in registry}

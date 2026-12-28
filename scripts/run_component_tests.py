@@ -162,7 +162,7 @@ def _prepare_component(component: str, cwd: Path, command: list[str]) -> tuple[b
     package_json = cwd / "package.json"
     if not package_json.exists():
         return False, None, "missing_component_manifest", f"No package.json exists at {package_json}", str(package_json)
-    node_modules = cwd / "node_modules"
+    # Install from the lock even when a previous installation is present.
     package_lock = cwd / "package-lock.json"
     # Only for the imported script. Preserve the imported sources and lock.
     script = json.loads(package_json.read_text(encoding="utf-8")).get("scripts", {}).get("test")
@@ -175,8 +175,8 @@ def _prepare_component(component: str, cwd: Path, command: list[str]) -> tuple[b
         # Record the actual command and avoid Node 20's literal glob handling.
         command[:] = ["node", "--test", *tests]
         install.extend(["--ignore-scripts", "--no-save", "--package-lock=false", "pino-pretty@10.3.1"])
-    elif node_modules.exists() and package_lock.exists():
-        return True, None, None, None, None
+    elif package_lock.exists():
+        install = ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"]
     install_command, available = _resolved_command(install)
     if not available:
         return False, None, "missing_node_tool", "npm is required to prepare sophron-cer", None
@@ -194,6 +194,7 @@ def _component_env(component: str) -> dict[str, str]:
         env["ETHICS_COUNCIL_SRC"] = str(ROOT / "packages" / "ethics-council")
         env["TRUSTWORTHY_AGENT_STACK_SRC"] = str(ROOT / "packages" / "trustworthy-agent-stack")
         env["SOPHRON_CER_SRC"] = str(ROOT / "packages" / "sophron-cer")
+        env["CER_TELEMETRY_SRC"] = str(ROOT / "packages" / "cer-telemetry")
         env["ATTEST_AGENT_CONLANG_SRC"] = str(ROOT / "packages" / "attest-agent-conlang")
     return env
 
@@ -226,12 +227,16 @@ def run(component: str, cwd: Path, command: list[str], required_components: set[
     stdout_path.write_text(stdout_text, encoding="utf-8")
     stderr_path.write_text(stderr_text, encoding="utf-8")
 
+    # A green partial suite is insufficient evidence for the full profile.
+    incomplete = (component == "trusted-runtime" and component in required_components
+                  and any(line.startswith("SKIPPED [") for line in stdout_text.splitlines()))
     return Result(
         component,
         command,
-        "passed" if completed.returncode == 0 else "failed",
+        "passed" if completed.returncode == 0 and not incomplete else "failed",
         completed.returncode,
         "execution",
+        reason_code="incomplete_runtime_coverage" if incomplete else None,
         stdout_path=str(stdout_path.relative_to(ROOT)),
         stderr_path=str(stderr_path.relative_to(ROOT)),
         stdout_digest=sha256_hex_bytes(stdout_text.encode("utf-8")),
@@ -255,13 +260,14 @@ def main() -> int:
     commands: list[tuple[str, Path, list[str]]] = [
         ("fidelis-contracts", ROOT / "packages/fidelis-contracts", [sys.executable, "-m", "pytest", "-q"]),
         ("aconstellation", ROOT / "packages/aconstellation", [sys.executable, "-m", "pytest", "-q"]),
-        ("trusted-runtime", ROOT / "packages/trusted-runtime", [sys.executable, "-m", "pytest", "-q"]),
         ("meaning-assay", ROOT / "packages/meaning-assay", [sys.executable, "-m", "pytest", "-q"]),
         ("attest-agent-conlang", ROOT / "packages/attest-agent-conlang", [sys.executable, "-m", "pytest", "-q"]),
         ("trustworthy-agent-stack", ROOT / "packages/trustworthy-agent-stack", [sys.executable, "-m", "pytest", "-q", "tests"]),
         ("ethics-council", ROOT / "packages/ethics-council", [sys.executable, "-m", "pytest", "-q"]),
         ("cer-telemetry", ROOT / "packages/cer-telemetry", ["npm", "test"]),
         ("sophron-cer", ROOT / "packages/sophron-cer", ["npm", "test"]),
+        # Install council and both telemetry consumers before collecting runtime tests.
+        ("trusted-runtime", ROOT / "packages/trusted-runtime", [sys.executable, "-m", "pytest", "-q", "-rs"]),
     ]
     results = [run(*entry, required_components) for entry in commands]
     hard_fail_statuses = HARD_FAIL_STATUSES_BY_PROFILE[args.profile]

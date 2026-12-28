@@ -1,17 +1,23 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "receipt_type": "component-import",
-  "component": "attest-agent-conlang",
+  "mode": "reconcile",
   "name": "AttestAgentConlang",
+  "component": "attest-agent-conlang",
   "prefix": "packages/attest-agent-conlang",
-  "mode": "pull",
   "upstream_url": "https://github.com/LadyElinor/AttestAgentConlang.git",
   "upstream_branch": "main",
-  "upstream_commit": "a5bf3243c8d200ac73ad195bc89b2e6c8ed86515",
-  "imported_tree": "36727df1f30c0dc2b45907c7456fed2c2323cce9",
-  "manifest_row_digest": "18787c5499ec231692a5cf323a6de2b1f282b1d5b0c31445a1e91ba8f4544381",
-  "fidelis_commit": "a91bacfb83d1caa6d38f0b8d7f4d0047894ff4b4",
-  "imported_at_utc": "2026-07-24T00:56:05Z",
-  "previous_receipt_digest": "8e1bad37a125b78e44ae39139f2ca6c707a1e5397cd2e86385a2f709cdec96e0",
-  "receipt_digest": "4909b1ceeb035c9105236ec267ca0b6bb0cbb356b457d732a7e47a0290c7fb8b"
+  "upstream_commit": "4b3a889ffbc224f37480b670639e9c1107cee08b",
+  "imported_tree": "d572412bbad186211fa1bf4af4e58778df23b1dd",
+  "manifest_row_digest": "ab1ba4326a9034dc5aea0d550e93b7dba07f8b3f032d0ca4a192250e384d91e8",
+  "fidelis_commit": "0565c479aa125ea2315704811c1d8e3d42db96e9",
+  "imported_at_utc": "2026-12-28T03:58:17Z",
+  "previous_receipt_digest": "4909b1ceeb035c9105236ec267ca0b6bb0cbb356b457d732a7e47a0290c7fb8b",
+  "reconciled_tree": "c50d963810138c595be55becb8b0ee468f4c9bb8",
+  "local_delta": [
+    ":100644 100644 95ceeec70d40d27405d083caaf0041f08065f97a 9f8746e86c9e377d3195be2fbf9426750057b134 M\tREADME.md",
+    ":100644 100644 8dc56daf4bfab1d3789d224fa0c3614d105a81b4 9d53341691fefcdefd85f42f2b05753690202fda M\tattest-gap-ledger.md",
+    ":100644 100644 b050c1591d1dae1206026766a536a9d2e96c0989 517b8880ca8b2c0dc48ff2ab875737fa191735dc M\tpyproject.toml"
+  ],
+  "receipt_digest": "135a7a12fc03663c792dd6f23b42fb042b6c37ab6ef7661508de3295806a5ba7"
 }

@@ -1,17 +1,21 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "receipt_type": "component-import",
-  "component": "meaning-assay",
+  "mode": "reconcile",
   "name": "meaning-assay",
+  "component": "meaning-assay",
   "prefix": "packages/meaning-assay",
-  "mode": "pull",
   "upstream_url": "https://github.com/LadyElinor/meaning-assay.git",
   "upstream_branch": "master",
   "upstream_commit": "86a64705f8d3b96c94f3923a7f1258f2c6ef34e4",
   "imported_tree": "3543700758e47e55516a95348de78b86e5897080",
-  "manifest_row_digest": "f458e96d42027873c7b6bc7cb8d5f959aaab8d13b0b15fcd9dddacce042cb65d",
-  "fidelis_commit": "a91bacfb83d1caa6d38f0b8d7f4d0047894ff4b4",
-  "imported_at_utc": "2026-07-24T00:56:06Z",
-  "previous_receipt_digest": "534715fa268dffa5b3455441e37ade9260e07c9d4533daab30b4865c1fed78f3",
-  "receipt_digest": "32cae253127a49130a5a9f5b2a04df6bfc26933a68e049d36ff92fdfc4213b92"
+  "manifest_row_digest": "846f04cd6a5300c66c3a7c6d89214b61b3a55760db1ed3810176b64679a442db",
+  "fidelis_commit": "0565c479aa125ea2315704811c1d8e3d42db96e9",
+  "imported_at_utc": "2026-12-28T03:58:17Z",
+  "previous_receipt_digest": "32cae253127a49130a5a9f5b2a04df6bfc26933a68e049d36ff92fdfc4213b92",
+  "reconciled_tree": "f3195d87f754b1f8c29489de549f18990e2a3364",
+  "local_delta": [
+    ":100644 100644 4aa54a8cd059015e3004d0c5f97a5b3b69b4cee1 43a40094b6303f00b3b69ae3ffc648b9d1dbeb94 M\tREADME.md"
+  ],
+  "receipt_digest": "17ee25ecceafd6140ab698a277e813c9399ba4919f88f3d31ff428307a8a7a36"
 }

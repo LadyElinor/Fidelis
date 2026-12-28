@@ -1,6 +1,6 @@
 # Fidelis
 
-[Live governance check](docs/GOVERNANCE_HANDOFF.md) exercises pinned upstream versions independently of the historical imports.
+[Live governance check](docs/GOVERNANCE_HANDOFF.md) compares pinned sources, records the bundled reconciliation and explains how to reproduce the authorization tests.
 
 **Research-grade monorepo infrastructure for governed agent reasoning, enforcement, evidence, and epistemic assay.**
 

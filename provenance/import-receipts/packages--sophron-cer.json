@@ -1,17 +1,26 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "receipt_type": "component-import",
-  "component": "sophron-cer",
+  "mode": "reconcile",
   "name": "SOPHRON-CER",
+  "component": "sophron-cer",
   "prefix": "packages/sophron-cer",
-  "mode": "pull",
   "upstream_url": "https://github.com/LadyElinor/SOPHRON-CER.git",
   "upstream_branch": "main",
-  "upstream_commit": "1daf28f9dbc9abecc532a80bd411fa21e827443d",
-  "imported_tree": "0697494a73196ba1e88344a70fc9e723151bd2e0",
-  "manifest_row_digest": "9b66d9c343f4e5568752be760bfe069b6c2e2185803deefdf70d4798e24e06ed",
-  "fidelis_commit": "a91bacfb83d1caa6d38f0b8d7f4d0047894ff4b4",
-  "imported_at_utc": "2026-07-24T00:56:08Z",
-  "previous_receipt_digest": "b6b993e9f6cbf1feb9612e149e735067485cd42757258b38a66f831b746cb512",
-  "receipt_digest": "de9967c4022d2e20f8718e28904e23cd297c6c0f530a8eff8b3f1eadc88aaf2b"
+  "upstream_commit": "7b6be1417c53888729adbc598d671263bba8c28e",
+  "imported_tree": "fa7ee9c13c507aa2fbb260a72574f8ff06fd3d75",
+  "manifest_row_digest": "a41c2a98b221ca6fb9d287beca956ff86cd371517902add97a3ed5f54a998212",
+  "fidelis_commit": "0565c479aa125ea2315704811c1d8e3d42db96e9",
+  "imported_at_utc": "2026-12-28T03:58:17Z",
+  "previous_receipt_digest": "de9967c4022d2e20f8718e28904e23cd297c6c0f530a8eff8b3f1eadc88aaf2b",
+  "reconciled_tree": "5a39596e5e3ce5d0d68f56ff267e5d4678c5971f",
+  "local_delta": [
+    ":100644 100644 d0268f786cc887cdaf050b7d3dd3b0aa704399b4 db7791db5300c31fa8380c8c6a6cf6be0d4b60ce M\tIMPLEMENTATION_SUMMARY.md",
+    ":100644 100644 6f7fbba92ae89354fdb8ded1372f8878ce87f49f 6fb9132e9783c6fecd3884130cce999116cfd6ad M\tREADME.md",
+    ":100644 100644 e0bba3ef31feb91b3b5308d863f53d7d1dc6c2d9 7cbf7043fe7a79bfa9f2744b5330e725d8d99c7a M\tdocs/MIGRATION.md",
+    ":100644 100644 e2d2c433c3d3538c702ef8c7b3dacca5eba42491 d0b9e20800a91b090753f932930d4367b0ae7438 M\tdocs/QUICKSTART.md",
+    ":100644 100644 2c166efd8584e3b0e70c777722be2b4768218564 0b27f542abe23f003af4a9de941e93addc462e68 M\tpackage-lock.json",
+    ":100644 100644 60fb4c80a361c6754376dbb9484b1631ec91f681 277f2e440efd821b4ad9f404956beeb9f6c6adc7 M\tpackage.json"
+  ],
+  "receipt_digest": "f0d5eac16bf44ac384e423656910147dbb1c633e70534227d8b004c6b415f30d"
 }

@@ -1,6 +1,6 @@
 # Live governance check
 
-This profile exercises [pinned upstream sources](../profiles/governance.lock.json). It leaves the July imports, subsequent local changes and their provenance intact. Bootstrap and inventory results alone cannot establish interoperability.
+This profile exercises [pinned upstream sources](../profiles/governance.lock.json). The bundled runtime now has the same Git tree as the pinned standalone runtime. The previous bundle and its receipts remain in [the prior revision](https://github.com/LadyElinor/Fidelis/tree/c728c2f6a3d3c5c6b851a7ca57aee1d16e6a13f2). Bootstrap and inventory results alone cannot establish interoperability.
 
 Create separate clean checkouts named exactly as in the lock under a common directory. Use the listed commits. The [runner](../scripts/check_governance.py) verifies source tree IDs and rejects tracked edits or untracked files before loading any component. Equivalent trees are accepted. Use trusted installations of Python 3.11 or newer, pydantic 2, PyYAML, PyNaCl and rich. Install SOPHRON-CER dependencies with Node 18 or newer. The lock covers project sources. It does not pin installed language packages or establish the honesty of a component.
 
@@ -24,16 +24,26 @@ The Commonwealth exercise separately compares 1,152 synthetic gate decisions wit
 
 ## Regression and rollback
 
-The local component runs covered TrustedRuntime (259), EthicsCouncil (125), TrustworthyAgentStack (41), CER-Telemetry (5), SOPHRON-CER (45) and the Fidelis root (79). The related Eosphorus and Commonwealth suites passed 927 and 827 tests respectively. The separate runtime run without sibling checkouts passed 223 and skipped 36 dependent tests. SOPHRON passed five additional checker gates. Ten advisory cases lacked fixtures, and ESLint reported 13 warnings in existing files. The Linux run did not test privileged isolation or authorize deployment.
+The reconciled Linux run passed all nine component suites. Both the standalone and bundled runtime passed 310 tests with all siblings loaded. The runtime passed 272 and skipped 38 in isolation. With meaning-assay and Attest absent it passed 288 and skipped 22. The full component runner now installs dependencies before testing TrustedRuntime and rejects runtime skips in its all-real profile. The root suite passed 80 tests.
+
+The earlier 259-test baseline predates the typed approval merge. Earlier hosted results of 295 passes and one failure and local results of 294 passes and two failures refer to the old bundle. Its rejection path could consume a key. The new negative test requires two rejected requests to leave it free. The positive test requires the first authorized reservation to succeed and the duplicate to halt. Concurrent tests race 64 claims in each process-local registry. None of these checks authorize deployment.
+
+The separate 96-case comparison uses the assembled runtime with synthetic ingress verification, council and approval responses. It expects 94 deferrals, one new reservation and one duplicate halt. Replay checks the retained decision twice per row without contacting the executor. The old 1,152 rows still exercise selected functions.
 
 The two receipt representations share a producer and a decision. Agreement checks transmission and required fields. Counting them as two corroborating witnesses would be an error. The council projection does not establish the truth of the facts it represents.
 
 To roll back an experiment, stop using this profile and restore the complete previously reviewed set of source revisions together. Keep earlier journal entries and policy identifiers. A change of policy requires a fresh decision. A missing compatible reader leaves the decision unresolved. The historical imported subtrees remain available for comparison and have no new authority.
 
-## Separate historical component job
+## How the copies were reconciled
 
-The [historical run](https://github.com/LadyElinor/Fidelis/actions/runs/52216093086) exercised packages inside Fidelis. The stored import revisions describe the original sources. Seven bundled directory trees differ from their recorded import trees. Local edits and later changes upstream are separate questions.
+The July trees served as common ancestors. The merge carried the typed approval and action identity work into TrustedRuntime, and the ordering and nonce checks into AttestAgentConlang. The active bundle now uses the council minimum. Demonstration code remains in the agent stack. Six components retain explicit local differences, including local documentation, packaging and relocated CER scripts. AConstellation was unchanged.
 
-The bundled runtime returned human review where the retry test expected a halt. In an isolated paired trial without PyYAML the council fell back to a stub. Both requests deferred the key reservation and went to review. With the council loaded the first request reserved the key before final review and the retry halted. A full local run with that council passed 294 tests and failed two others involving the exported reservation and the preliminary preview. This reproduces a dependency-sensitive discrepancy without establishing the hosted worker's exact environment. Neither trial executed the proposed action.
+The [source manifest](../provenance/imported-sources.tsv) records upstream trees. Each new [receipt](../provenance/import-receipts) also records the merged tree, the reviewed component commit, every changed path with both blob identifiers and modes, and the previous receipt digest. The all-real verifier checks upstream reachability and tree identity, ancestry of the reviewed merge, the exact local delta, the previous receipt and tracked edits. TrustedRuntime allows no local delta. A component test pass alone cannot establish these facts.
 
-The root runner now discovers flat and nested SOPHRON test files explicitly for the imported Node 20 glob, rejects empty discovery and installs the missing test logger locally without saving a package change. All 43 of those historical tests passed locally. The runner continues to report bundled runtime failures. Resolve them through a reviewed upstream reconciliation that preserves local changes and regenerates provenance. Check reservation timing against final authorization, and verify both the preliminary and final decisions in exports before relying on a retry.
+For a future reconciliation, fetch the declared remotes and preserve the prior bundle commit. Review the three-way merges against the recorded source revisions in a clean checkout. Commit the component trees first, keeping the old receipts in that commit. Update the version lock, then run `python scripts/record_reconciliation.py HEAD` with upstream objects available. Review the new receipts before committing the manifest, lock and receipts together. Run the component, health and verification commands below with all source remotes hydrated. Never reset the registry to make a retry succeed.
+
+```sh
+python scripts/run_component_tests.py --profile all-real
+python scripts/run_runtime_health.py --profile all-real
+python scripts/verify_profile.py all-real
+```

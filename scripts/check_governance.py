@@ -1,4 +1,4 @@
-"""Exercise pinned upstream checkouts separately from Fidelis' historical subtrees."""
+"""Exercise pinned upstream checkouts alongside the reconciled subtrees."""
 import argparse
 import json
 import os
@@ -41,15 +41,20 @@ def run(root, lean):
                 case[absent] = str(Path(tmp) / "missing")
             subprocess.run([sys.executable, str(script), absent or "complete"], cwd=tmp, env=case, check=True)
         commonwealth = root / "unfinished-commonwealth"
-        args = [sys.executable, "governance_experiment.py", "--runtime"]
-        projection = Path(tmp)/"Projection.lean"
-        if lean:
-            args.extend(["--lean",str(projection)])
-        subprocess.run(args, cwd=commonwealth, env=env, check=True)
-        if lean:
-            subprocess.run(["lake","build","Commonwealth.Governance"], cwd=commonwealth/"formal", check=True)
-            subprocess.run(["lake","env","lean","-DwarningAsError=true",str(projection)],
-                           cwd=commonwealth/"formal", check=True)
+        for matrix in ([], ["--reservations"]):
+            compare(commonwealth, env, tmp, lean, matrix)
+
+
+def compare(commonwealth, env, tmp, lean, matrix):
+    args = [sys.executable, "governance_experiment.py", "--runtime", *matrix]
+    projection = Path(tmp)/"Projection.lean"
+    if lean:
+        args.extend(["--lean",str(projection)])
+    subprocess.run(args, cwd=commonwealth, env=env, check=True)
+    if lean:
+        subprocess.run(["lake","build","Commonwealth.Governance"], cwd=commonwealth/"formal", check=True)
+        subprocess.run(["lake","env","lean","-DwarningAsError=true",str(projection)],
+                       cwd=commonwealth/"formal", check=True)
 
 
 if __name__ == "__main__":

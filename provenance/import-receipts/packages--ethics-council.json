@@ -1,17 +1,21 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "receipt_type": "component-import",
-  "component": "ethics-council",
+  "mode": "reconcile",
   "name": "EthicsCouncil",
+  "component": "ethics-council",
   "prefix": "packages/ethics-council",
-  "mode": "pull",
   "upstream_url": "https://github.com/LadyElinor/EthicsCouncil.git",
   "upstream_branch": "master",
-  "upstream_commit": "b496bc79fd6778afcefcf97dea26b32a8ce11fe0",
-  "imported_tree": "6957615d783c3afd5ab86a3623d325b67bcfe951",
-  "manifest_row_digest": "d82488427ac98012cd3563bd0c67f6ef478d86168d18f619e4e4db44151df680",
-  "fidelis_commit": "98d195fc9d569ca48395052b1acca24bfdd9b832",
-  "imported_at_utc": "2026-07-24T00:56:14Z",
-  "previous_receipt_digest": "6ae51c2fb9b625d7ee09fd06fe504bf324abbbb32aeec9651c80935badfda67b",
-  "receipt_digest": "e1efdcc83530508365282e4de559c8f8fecf3652e86cf303d1964d036f25a9f9"
+  "upstream_commit": "98e6b266576e5857dbdcdfb9ad24147183ae54c0",
+  "imported_tree": "25842046e26a695efd771a0266891a5485010473",
+  "manifest_row_digest": "ec66904bd4a990650c03b62d41f636610005486a8155215ee14a2708411f8eb7",
+  "fidelis_commit": "0565c479aa125ea2315704811c1d8e3d42db96e9",
+  "imported_at_utc": "2026-12-28T03:58:17Z",
+  "previous_receipt_digest": "e1efdcc83530508365282e4de559c8f8fecf3652e86cf303d1964d036f25a9f9",
+  "reconciled_tree": "c81a78325aa55118f59a8312d6906f9dd034c747",
+  "local_delta": [
+    ":100644 100644 51738f3b84fbc0fb8a38aa50bd974a766e009c36 27016b0939db0b6f1a3ebb6edff39d3ce49f5024 M\tREADME.md"
+  ],
+  "receipt_digest": "c465940b97237e5da459791b5b9b56fa9b2a852ff71db1ef4d34258c3bd92c11"
 }

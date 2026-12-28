@@ -1,7 +1,7 @@
 {
   "AttestAgentConlang": {
-    "commit": "a5bf3243c8d200ac73ad195bc89b2e6c8ed86515",
-    "tree": "36727df1f30c0dc2b45907c7456fed2c2323cce9"
+    "commit": "4b3a889ffbc224f37480b670639e9c1107cee08b",
+    "tree": "d572412bbad186211fa1bf4af4e58778df23b1dd"
   },
   "CER-Telemetry": {
     "commit": "b68a19645c805b5a44d5f365a5f9e24cf18092cc",
@@ -16,8 +16,8 @@
     "tree": "fa7ee9c13c507aa2fbb260a72574f8ff06fd3d75"
   },
   "TrustedRuntime": {
-    "commit": "3b05726c99030bb3a031bd0c55a153d8494986da",
-    "tree": "6f56157052bec8600069287547b576b2ae8a361d"
+    "commit": "a4f1c2aea0a7c32240b9d117b9381640612dcbaa",
+    "tree": "3b4a03ad48d1952d8e74ad47cc9ccc1353e0ca60"
   },
   "TrustworthyAgentStack": {
     "commit": "3530950fd9467b1cc92704b01a28970f21eb2a93",
@@ -28,7 +28,7 @@
     "tree": "3543700758e47e55516a95348de78b86e5897080"
   },
   "unfinished-commonwealth": {
-    "commit": "1efe3c7fc1d5fe65c52d5f2063e9e08b978496e3",
-    "tree": "6d700f6f5ba4c728c05d2f911d03b0284344a25e"
+    "commit": "77921d44c3970e0e74ff61c5f0bdb29b7162ce67",
+    "tree": "1fa19d5af80c4209938cc10852027663ac283d7c"
   }
 }
