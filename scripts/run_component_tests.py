@@ -164,9 +164,20 @@ def _prepare_component(component: str, cwd: Path, command: list[str]) -> tuple[b
         return False, None, "missing_component_manifest", f"No package.json exists at {package_json}", str(package_json)
     node_modules = cwd / "node_modules"
     package_lock = cwd / "package-lock.json"
-    if node_modules.exists() and package_lock.exists():
+    # Only for the imported script. Preserve the imported sources and lock.
+    script = json.loads(package_json.read_text(encoding="utf-8")).get("scripts", {}).get("test")
+    legacy = script == "node --test test/**/*.test.js"
+    install = ["npm", "install"]
+    if legacy:
+        tests = sorted(p.relative_to(cwd).as_posix() for p in (cwd / "test").rglob("*.test.js") if p.is_file())
+        if not tests:
+            return False, None, "no_component_tests", "No SOPHRON tests discovered", str(cwd / "test")
+        # Record the actual command and avoid Node 20's literal glob handling.
+        command[:] = ["node", "--test", *tests]
+        install.extend(["--ignore-scripts", "--no-save", "--package-lock=false", "pino-pretty@10.3.1"])
+    elif node_modules.exists() and package_lock.exists():
         return True, None, None, None, None
-    install_command, available = _resolved_command(["npm", "install"])
+    install_command, available = _resolved_command(install)
     if not available:
         return False, None, "missing_node_tool", "npm is required to prepare sophron-cer", None
     completed = subprocess.run(install_command, cwd=cwd, check=False)
