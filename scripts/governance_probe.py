@@ -1,6 +1,10 @@
 """A fresh process per missing component prevents cached imports masking loss."""
 import json
 import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from trusted_runtime.delivery import initialize
+from trusted_runtime.delivery_check import worker, exercise
 from unittest.mock import patch
 from trusted_runtime.integration import engine as e
 from trusted_runtime.integration.governance import replay_guard, same_json
@@ -12,13 +16,23 @@ def require(condition, description):
 
 
 def check(case):
+    with TemporaryDirectory() as temp:
+        path = Path(temp) / "shared.db"
+        ledger = initialize(path, governed=True)
+        probe(case, worker(path, ledger))
+        if case == "complete":
+            print(json.dumps(exercise(path, ledger), sort_keys=True))
+
+
+def probe(case, book):
     a = e.ProposedAction(id="exercise", description="research governance", proposed_by="test")
-    d = e.assemble_execution_decision(a)
+    d = book.assemble(a)
     v = d.cer_bundle.sophron_validation
     require(d.runtime_disposition.value != "PROCEED", "self-report authorized execution")
     require(not d.independently_corroborated, "receipt became independent")
     event = json.loads(json.dumps(d.vita_state["guard_event"]))
     require(replay_guard(event, d.vita_state["guard_digest"]) == d.runtime_disposition, "replay")
+    require(event["reservation"]["ledger"] == book.ledger and not book.outstanding(), "wrong ledger or stray duty")
     if case == "complete":
         require(d.integration_mode_report.mode.value == "all-real", "missing live adapter")
         require(all(p.value == "REAL" for p in d.adapter_provenance.values()), "degraded path")
@@ -32,7 +46,7 @@ def check(case):
         # Deliberately contradict local validation while retaining a live SOPHRON result.
         with patch.object(e, "validate_cer_export", return_value={
                 "valid":False, "violations":["synthetic failure"], "records_processed":5}):
-            failed = e.assemble_execution_decision(a)
+            failed = book.assemble(a)
             failure = failed.cer_bundle.sophron_validation
             require(failure.sophron_report["ok"] and not failure.passed and
                     not failure.l4_closure["closure_complete"] and failure.validation_status == "FAILED" and
@@ -54,7 +68,7 @@ def check(case):
         else:
             require(not v.passed and d.adapter_provenance["cer_bundle"].value != "REAL", "missing telemetry")
     print(json.dumps({"profile":case, "decision":d.runtime_disposition.value, "validation":v.validation_status,
-                      "mode":d.integration_mode_report.mode.value, "replayed":True}))
+                      "mode":d.integration_mode_report.mode.value, "replayed":True, "storage":"sqlite_full"}))
 
 
 if __name__ == "__main__":

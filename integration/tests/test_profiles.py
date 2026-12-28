@@ -24,6 +24,15 @@ PATH_MAP = {
 }
 
 
+def _fixture_delivery():
+    return dict(profile="governed/v2", ledger="a" * 32, storage="sqlite_full", provider="synthetic",
+                effects={"before-contact":0,"lost-ack":1,"race":1},
+                pending={"before-contact":"unknown","lost-ack":"unknown","race":"disputed"},
+                owners={"before-contact":"Mara","lost-ack":"Mara","race":"Tomas"},
+                remedies={k:"arrange assisted visit" for k in ("before-contact","lost-ack","race")},
+                production_cleared=False)
+
+
 def _write_profile_fixture_repo(repo: Path) -> None:
     (repo / "profiles").mkdir()
     (repo / "provenance").mkdir()
@@ -96,6 +105,12 @@ def _write_profile_fixture_repo(repo: Path) -> None:
         else:
             (path / "test_smoke.py").write_text("def test_smoke():\n    assert True\n", encoding="utf-8")
 
+    # This miniature fixture tests receipt validation in isolation. Real CI
+    # runs the imported implementation under packages/trusted-runtime.
+    module = repo / "packages/trusted-runtime/src/trusted_runtime"
+    module.mkdir(parents=True)
+    (module / "__init__.py").write_text("", encoding="utf-8")
+    (module / "delivery_check.py").write_text(f"print({json.dumps(_fixture_delivery())!r})", encoding="utf-8")
     assert (repo / "packages" / "cer-telemetry" / "package.json").is_file()
 
     subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True, text=True)
@@ -640,3 +655,39 @@ def test_verify_profile_rejects_override_file_outside_test_mode(tmp_path: Path) 
 
     assert completed.returncode == 1
     assert "test reachability override file must not be present outside test mode" in completed.stdout
+
+
+def test_governed_delivery_receipt_rejects_lost_duties():
+    from scripts.provenance_utils import valid_delivery_exercise
+    assert valid_delivery_exercise(_fixture_delivery())
+    assert not valid_delivery_exercise(None)
+    for key, value in [("storage","ephemeral"), ("provider","live"), ("production_cleared",True),
+                       ("ledger",""), ("profile","preview")]:
+        assert not valid_delivery_exercise(dict(_fixture_delivery(), **{key:value}))
+    for field, key, value in [("owners","race","desk"), ("remedies","lost-ack",""),
+                              ("effects","race",2), ("effects","lost-ack",True),
+                              ("pending","race","delivered"), ("pending","before-contact","closed")]:
+        report = _fixture_delivery()
+        report[field][key] = value
+        assert not valid_delivery_exercise(report)
+
+
+def test_missing_exercise_cannot_pass_or_reuse_a_receipt(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _write_profile_fixture_repo(repo)
+    _write_valid_manifest_and_receipt(repo)
+    path = repo / "reports/runtime-health.json"
+    report = json.loads(path.read_text())
+    del report["delivery_exercise"]
+    del report["receipt_digest"]
+    report["receipt_digest"] = sha256_hex_bytes(canonical_json_bytes(report))
+    path.write_text(json.dumps(report))
+    check = subprocess.run([sys.executable, "scripts/verify_profile.py", "all-real"],
+                           cwd=repo, capture_output=True, text=True)
+    assert check.returncode == 1
+    assert "missing or invalid governed delivery exercise" in check.stdout
+    (repo / "packages/trusted-runtime/src/trusted_runtime/delivery_check.py").unlink()
+    regenerate = subprocess.run([sys.executable, "scripts/run_runtime_health.py", "--profile", "all-real"],
+                                cwd=repo, capture_output=True, text=True)
+    assert regenerate.returncode != 0 and not path.exists()

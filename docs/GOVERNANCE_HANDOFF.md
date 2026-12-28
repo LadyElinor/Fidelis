@@ -6,6 +6,22 @@ Create separate clean checkouts named exactly as in the lock under a common dire
 
 Run `python scripts/check_governance.py /path/to/checkouts --lean` with Lean 4.19.0. Omit the last flag to skip only the Lean build and generated examples. The probe uses isolated processes and synthetic proposals. It makes no external service call.
 
+## A reservation leaves a duty open
+
+The required [governed delivery profile](../packages/trusted-runtime/docs/GOVERNANCE.md#required-delivery-profile-in-fidelis) supersedes the optional executor described in the earlier results below. Every probe uses the v2 SQLite path. The 96 assembly cases reopen one ledger with distinct case keys. The 84 delivery checks now allow only the initial authorized start. Even a claimed fence leaves the duty open to investigation and verified repair. The v1 negative control remains available for comparison.
+
+The [offline exercise](../packages/trusted-runtime/src/trusted_runtime/delivery_check.py) runs against the pinned runtime in the governance check and the bundled runtime during all-real health generation. A missing exercise, process-local result, unexpected second effect, lost owner or remedy, or closed disputed case fails verification. A failed generation removes any stale health receipt. The health record describes an isolated synthetic exercise. Its checksum checks consistency and cannot authenticate a provider.
+
+| Interruption or conflict | Simulated effects | Duty after recovery |
+| --- | ---: | --- |
+| Worker exits before contact | 0 | Mara investigates the unknown result |
+| Worker exits after the effect, before acknowledgment | 1 | Mara investigates the unknown result |
+| Two workers race and a late delivery contradicts a fence | 1 | Tomas accepts the disputed case with the original remedy |
+
+Each test store is temporary. A deployment would require one protected persistent store with its identity pinned separately, a trusted roster and authority service, independently authenticated evidence and a procedure for continuing care. Before considering clearance, repeat the crash, race, late-response and verified repair checks against a real provider under separately authorized conditions. No external deliveries were attempted. Production clearance remains withheld.
+
+Only TrustedRuntime was imported in this revision. The six locally modified component trees and their receipts remain unchanged. For a reviewed single-component update, use `python scripts/record_reconciliation.py REVISION --only TrustedRuntime` after pinning the source. The recorder checks the other trees and their recorded differences before carrying their receipts forward.
+
 ## What the check observed on December 27, 2026
 
 | Source omitted | Final decision | Observation validation |

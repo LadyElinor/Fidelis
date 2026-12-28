@@ -8,7 +8,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from provenance_utils import canonical_json_bytes, canonicalize_github_url, manifest_rows, sha256_hex_bytes
+from provenance_utils import canonical_json_bytes, canonicalize_github_url, manifest_rows, sha256_hex_bytes, valid_delivery_exercise
 
 ROOT = Path(__file__).resolve().parents[1]
 PATHS = {
@@ -234,6 +234,13 @@ def _load_runtime_health_report(required_components: list[str], profile: dict[st
         failures.append("runtime health receipt must not assert production clearance")
     if payload.get("substantive_ethics_tested") is not False:
         failures.append("runtime health receipt must not assert substantive ethics tested")
+    if profile.get("delivery_profile") != "governed/v2" or not valid_delivery_exercise(payload.get("delivery_exercise")):
+        failures.append("missing or invalid governed delivery exercise")
+    if payload.get("side_effects_allowed") is not False or payload.get("runtime_candidate") is not True:
+        failures.append("runtime health requires an offline candidate")
+    digest = sha256_hex_bytes(canonical_json_bytes({k: v for k, v in payload.items() if k != "receipt_digest"}))
+    if digest != payload.get("receipt_digest"):
+        failures.append("runtime health receipt digest mismatch")
     expected_fidelis_commit = _git("rev-parse", "HEAD")
     if payload.get("fidelis_commit") != expected_fidelis_commit:
         failures.append(f"runtime health receipt Fidelis commit mismatch: expected {expected_fidelis_commit!r}, got {payload.get('fidelis_commit')!r}")

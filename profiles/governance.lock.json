@@ -16,8 +16,8 @@
     "tree": "fa7ee9c13c507aa2fbb260a72574f8ff06fd3d75"
   },
   "TrustedRuntime": {
-    "commit": "f4fde96781ff27bd76302b9582ea171a3ee60bbb",
-    "tree": "6b92e3fe592fb9aff6b86bb4c9aab1e95e56de9a"
+    "commit": "20bc15518cf8484031353c9590ac4c9b5b3fefb2",
+    "tree": "22399c11d6bab34e1bae6eea32961185b3eb6f49"
   },
   "TrustworthyAgentStack": {
     "commit": "3530950fd9467b1cc92704b01a28970f21eb2a93",
@@ -28,7 +28,7 @@
     "tree": "3543700758e47e55516a95348de78b86e5897080"
   },
   "unfinished-commonwealth": {
-    "commit": "44ab9b2d8bcb1f90563b94c3cf865ffa59038c6a",
-    "tree": "333f6d3b5b84de8284e73424add5001c1ed93cc9"
+    "commit": "94f78a08ae247dd17061607d873ce29040f084fb",
+    "tree": "e1452c95007af4752da3b43fd11a3b17217ed3d1"
   }
 }

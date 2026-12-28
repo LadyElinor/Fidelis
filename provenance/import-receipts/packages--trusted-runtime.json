@@ -7,13 +7,13 @@
   "prefix": "packages/trusted-runtime",
   "upstream_url": "https://github.com/LadyElinor/TrustedRuntime.git",
   "upstream_branch": "main",
-  "upstream_commit": "f4fde96781ff27bd76302b9582ea171a3ee60bbb",
-  "imported_tree": "6b92e3fe592fb9aff6b86bb4c9aab1e95e56de9a",
-  "manifest_row_digest": "f268a6b97a9e36ddfccba7feeffea49aabf2a7435b9c5b92cbcce766933288fd",
-  "fidelis_commit": "86d97acdbf1b3c88b60f54c6e3b91e1bc1835153",
-  "imported_at_utc": "2026-12-28T13:48:41Z",
-  "previous_receipt_digest": "642a19c333a6de4aaefa0bc2508932350996d8118a9139039515229b55e400a2",
-  "reconciled_tree": "6b92e3fe592fb9aff6b86bb4c9aab1e95e56de9a",
+  "upstream_commit": "20bc15518cf8484031353c9590ac4c9b5b3fefb2",
+  "imported_tree": "22399c11d6bab34e1bae6eea32961185b3eb6f49",
+  "manifest_row_digest": "453d9318272370ae4929db2d06e6dee85da245062acb55facee1c5994add1112",
+  "fidelis_commit": "3c6df176743ca01fb23181ffb6565bedb1e8508c",
+  "imported_at_utc": "2026-12-28T16:42:26Z",
+  "previous_receipt_digest": "d0470c12e7e19115de8ce680182968f0a5adb16c51b2ad32000c829aba5e52d1",
+  "reconciled_tree": "22399c11d6bab34e1bae6eea32961185b3eb6f49",
   "local_delta": [],
-  "receipt_digest": "d0470c12e7e19115de8ce680182968f0a5adb16c51b2ad32000c829aba5e52d1"
+  "receipt_digest": "90b7226078ae2087daef028e57c425e3a2512d569f3e502b5ac1b4a3a8d0f1e6"
 }

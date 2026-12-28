@@ -13,6 +13,7 @@
     "sophron-cer"
   ],
   "require_imported_source_manifest": true,
+  "delivery_profile": "governed/v2",
   "allow_stubbed_adapters": false,
   "allow_derived_advisory": false
 }

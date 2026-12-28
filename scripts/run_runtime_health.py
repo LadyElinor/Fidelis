@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packages" / "fidelis-contracts" / "src"))
 
 from fidelis_contracts.provenance import AdapterProvenance, RuntimeHealthComponent, RuntimeHealthReceipt
-from provenance_utils import canonical_json_bytes, sha256_hex_bytes
+from provenance_utils import canonical_json_bytes, sha256_hex_bytes, valid_delivery_exercise
 PROFILE_PATHS = {
     "minimal": ROOT / "profiles/minimal.json",
     "all-real": ROOT / "profiles/all-real.json",
@@ -93,11 +93,30 @@ def _component_receipt(component: str, component_test_results: dict[str, dict[st
     return RuntimeHealthComponent(**payload)
 
 
+def delivery_exercise():
+    from run_component_tests import _component_env
+    env = _component_env("trusted-runtime")
+    runtime = ROOT / PATHS["trusted-runtime"]
+    env["PYTHONPATH"] = str(runtime / "src")
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    if not (runtime / "src/trusted_runtime/delivery_check.py").is_file():
+        raise RuntimeError("missing bundled delivery check")
+    result = subprocess.run([sys.executable, "-m", "trusted_runtime.delivery_check"],
+                            cwd=runtime, env=env, check=True, stdout=subprocess.PIPE, text=True)
+    record = json.loads(result.stdout.splitlines()[-1])
+    if not valid_delivery_exercise(record):
+        raise RuntimeError("incomplete governed delivery exercise")
+    print("DELIVERY_CHECK=" + json.dumps(record, sort_keys=True))
+    return record
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--profile", choices=sorted(PROFILE_PATHS), default="minimal")
     args = parser.parse_args()
 
+    # A failed run must never leave a previous successful receipt in place.
+    RUNTIME_HEALTH_REPORT.unlink(missing_ok=True)
     profile = _load_profile(args.profile)
     component_test_results = _component_statuses()
     required_components = set(profile["required_components"])
@@ -125,6 +144,10 @@ def main() -> int:
         component.adapter_provenance == AdapterProvenance.NATIVE and component.derived_advisory is False
         for component in components
     )
+    if payload["runtime_candidate"]:
+        if profile.get("delivery_profile") != "governed/v2":
+            raise RuntimeError("required delivery profile missing")
+        payload["delivery_exercise"] = delivery_exercise()
     payload["receipt_digest"] = sha256_hex_bytes(canonical_json_bytes({k: v for k, v in payload.items() if k != "receipt_digest"}))
 
     reports = ROOT / "reports"
