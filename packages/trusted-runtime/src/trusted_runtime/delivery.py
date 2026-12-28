@@ -31,6 +31,7 @@ class Ticket:
     revision: int = 1
     attempt: int = 0
     phase: str = "reserved"
+    remedy: str | None = None
 
     @property
     def outstanding(self):
@@ -48,6 +49,7 @@ class Evidence:
     outcome: str
     witness: str
     reference: str
+    remedy: str | None = None
 
 
 def _require(condition, message):
@@ -73,6 +75,7 @@ def _next(current, event):
         _require(kind == "reserve", "missing reservation")
         t = Ticket(**data)
         _require(t.phase == "reserved" and t.attempt == 0 and t.revision == 1
+                 and (t.remedy is None or _name(t.remedy))
                  and all(_name(x) for x in (t.key, t.provider, t.owner, t.binding, t.intent, t.scope)),
                  "invalid reservation")
         return t
@@ -81,12 +84,15 @@ def _next(current, event):
         _require(t.outstanding and _name(data) and data != t.owner, "invalid successor")
         return replace(t, owner=data)
     if kind == "start":
-        _require(t.phase in ("reserved", "fenced") and data == t.attempt + 1, "unsafe retry")
+        _require((t.phase == "reserved" or (t.phase == "fenced" and t.remedy is None))
+                 and data == t.attempt + 1, "unsafe retry")
         return replace(t, attempt=data, phase="unknown")
     _require(kind == "observe", "unknown event")
     proof = Evidence(**data)
     _require(_matches(t, proof) and proof.outcome in ("fenced", "delivered", "repaired"),
              "unbound provider evidence")
+    if t.phase == "fenced" and proof.outcome == "repaired" and t.remedy is not None:
+        _require(proof.remedy == t.remedy, "repair evidence must identify the agreed remedy")
     if proof.attempt < t.attempt:
         # An earlier attempt was fenced before a later attempt was possible.
         _require(proof.outcome == "delivered", "stale evidence")
@@ -106,12 +112,18 @@ def replay(events, ledger, key):
     state = None
     prior = ""
     owners = set()
+    references = set()
     for index, (seq, raw, digest) in enumerate(events, 1):
         event = json.loads(raw)
         _require(seq == index and event["prior"] == prior and sha256_hex(event) == digest,
                  "broken event sequence")
         if event["kind"] == "observe":
             _require(event["data"]["witness"] not in owners, "custodian cannot certify an outcome")
+            if state is not None and state.remedy is not None:
+                ref = event["data"]["reference"]
+                if state.phase == "fenced" and event["data"]["outcome"] == "repaired":
+                    _require(ref not in references, "repair needs separate evidence")
+                references.add(ref)
         state = _next(state, event)
         owners.add(state.owner)
         _require(state.ledger == ledger and state.key == key, "wrong ledger or key")
@@ -119,7 +131,7 @@ def replay(events, ledger, key):
     return state
 
 
-def initialize(path):
+def initialize(path, *, governed=False):
     """Provision once. Persist the returned ledger ID outside the database."""
     path = Path(path).resolve()
     fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
@@ -129,7 +141,7 @@ def initialize(path):
         db.execute("PRAGMA synchronous=FULL")
         db.execute("BEGIN IMMEDIATE")
         db.execute("CREATE TABLE identity (ledger TEXT PRIMARY KEY, version INTEGER NOT NULL)")
-        db.execute("INSERT INTO identity VALUES (?,1)", (ledger,))
+        db.execute("INSERT INTO identity VALUES (?,?)", (ledger, 2 if governed else 1))
         db.execute("""CREATE TABLE events (
             key TEXT NOT NULL, seq INTEGER NOT NULL, raw TEXT NOT NULL, digest TEXT NOT NULL,
             PRIMARY KEY (key,seq))""")
@@ -143,6 +155,9 @@ class DurableExecutor:
     Authority and evidence checks run under the local write lock and must be
     short, side-effect-free, and independent of the proposing agent.
     """
+    _version = 1
+    _remedy = None
+
     def __init__(self, path, ledger: str, provider: str, owner: str, *,
                  authorize: Callable[[str, Ticket, str], bool],
                  verify: Callable[[Evidence], bool]):
@@ -158,7 +173,7 @@ class DurableExecutor:
         with closing(sqlite3.connect(self.uri, uri=True, timeout=15, isolation_level=None)) as db:
             db.execute("PRAGMA synchronous=FULL")
             db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-            _require(db.execute("SELECT ledger,version FROM identity").fetchall() == [(self.ledger, 1)],
+            _require(db.execute("SELECT ledger,version FROM identity").fetchall() == [(self.ledger, self._version)],
                      "wrong ledger or unsupported version")
             yield db
             db.commit()
@@ -205,7 +220,7 @@ class DurableExecutor:
                  and intent.exact_approval_scope != "general" and _name(intent.claimed_approval_reference),
                  "incomplete consequential authorization")
         ticket = Ticket(self.ledger, key, self.provider, intent.intent_digest,
-                        intent.authorization_binding_digest, intent.exact_approval_scope, self.owner)
+                        intent.authorization_binding_digest, intent.exact_approval_scope, self.owner, remedy=self._remedy)
         with self._transaction() as db:
             existing = self._read(db, key)
             if existing is None:
@@ -216,7 +231,7 @@ class DurableExecutor:
         result.reservation_durability = "sqlite_full"
         result.reservation_boundary = self.ledger
         reservation = result.executor_reservation
-        reservation.executor_interface = reservation.receipt.executor_interface = "DurableExecutor.reserve_idempotency"
+        reservation.executor_interface = reservation.receipt.executor_interface = type(self).__name__ + ".reserve_idempotency"
         reservation.executor_boundary = "committed_local_reservation"
         reservation.durability = "sqlite_full"
         reservation.receipt.preview_only = False
@@ -253,10 +268,17 @@ class DurableExecutor:
                 if previous["kind"] == "transfer":
                     _require(proof.witness != previous["data"], "self certification")
             _require(self.verify(proof) is True, "unverified evidence")
+            if (t.remedy is not None and proof.attempt == t.attempt and
+                    (t.phase, proof.outcome) in {("unknown", "delivered"), ("fenced", "repaired")}):
+                _require(self._is_person(t.owner) is True, "assign a current custodian before closure")
             for _, raw, _ in rows:
                 old = json.loads(raw)
-                if old["kind"] == "observe" and old["data"] == asdict(proof):
+                if old["kind"] == "observe" and Evidence(**old["data"]) == proof:
                     return t
+                if (t.remedy is not None and t.phase == "fenced" and proof.outcome == "repaired"
+                        and old["kind"] == "observe"
+                        and old["data"]["reference"] == proof.reference):
+                    raise Refused("outcome needs separate evidence")
             return self._append(db, t.key, t, "observe", asdict(proof))
 
     def dispatch(self, expected: Ticket, action, send: Callable[[Ticket, bytes], Evidence | None]):
@@ -277,6 +299,42 @@ class DurableExecutor:
         answer = send(started, canonical_json_bytes(payload))
         if answer is None:
             return self.read(t.key)
+        _require(started.remedy is None, "transport reply cannot settle a governed duty")
         _require(type(answer) is Evidence and _matches(started, answer)
                  and answer.attempt == started.attempt, "wrong provider response")
         return self.observe(answer)
+
+
+class GovernedExecutor(DurableExecutor):
+    """A v2 ledger has no resend path. Only separate observation settles a duty."""
+    _version = 2
+
+    def __init__(self, path, ledger, provider, owner, *, remedy, is_person, authorize, verify):
+        _require(_name(remedy), "a remedy is required")
+        _require(_name(owner) and is_person(owner) is True, "named person required")
+        self._remedy = remedy
+        self._is_person = is_person
+        super().__init__(path, ledger, provider, owner, authorize=authorize, verify=verify)
+
+    def _check(self, verb, t, actor):
+        _require(_name(actor) and self._is_person(actor) is True, "unrecognized custodian")
+        super()._check(verb, t, actor)
+
+    def _read(self, db, key):
+        t = super()._read(db, key)
+        _require(t is None or _name(t.remedy), "ungoverned reservation")
+        return t
+
+    def assemble(self, action, adapters=None, *, authorize_reservation=None):
+        """Required-ledger entry point. Reject fallback even on a deferred decision."""
+        from trusted_runtime.integration.engine import assemble_execution_decision
+        with self._transaction(False):
+            pass
+        result = assemble_execution_decision(action, adapters, reservation_executor=self,
+                                             authorize_reservation=authorize_reservation)
+        state = result.vita_state["idempotency"]
+        _require(state["reservation_boundary"] == self.ledger
+                 and state["reservation_durability"] == "sqlite_full"
+                 and state["executor_reservation"]["receipt"]["durable"] is state["reservation_attempted"],
+                 "missing governed reservation boundary")
+        return result

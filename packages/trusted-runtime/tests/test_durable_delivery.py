@@ -286,3 +286,86 @@ def test_duplicate_key_does_not_rebind(store):
     b.dispatch(t,action(),lambda started,raw: proof(started))
     assert book(*store).reserve_idempotency(req()).duplicate_detected
     assert len(b.history(t.key)) == 3
+
+
+@pytest.fixture
+def governed(tmp_path):
+    from trusted_runtime.delivery import GovernedExecutor
+    path = tmp_path / "governed.db"
+    ledger = initialize(path, governed=True)
+    def open_book(owner="Mara", remedy="assisted visit", people=("Mara","Tomas")):
+        return GovernedExecutor(path, ledger, "clinic", owner,
+            remedy=remedy, is_person=lambda who: who in people, authorize=lambda *_: True,
+            verify=lambda p: p.witness == "independent" and p.reference.startswith("verified-"))
+    return open_book
+
+
+def test_governed_requires_named_owner_and_remedy(governed, tmp_path):
+    with pytest.raises(Refused):
+        governed(owner="desk")
+    with pytest.raises(Refused):
+        governed(remedy=" ")
+    b = governed()
+    with pytest.raises(Refused):
+        book(tmp_path / "governed.db", b.ledger)
+    b.reserve_idempotency(req())
+    t, = b.outstanding()
+    assert t.owner == "Mara" and t.remedy == "assisted visit"
+    with pytest.raises(Refused):
+        b.transfer(t,"desk")
+    with pytest.raises(Refused):
+        b.observe(proof(t))
+    assert governed().read(t.key) == t
+
+
+def test_governed_ledger_requires_separate_observation(governed):
+    b = governed()
+    b.reserve_idempotency(req())
+    t, = b.outstanding()
+    with pytest.raises(Refused, match="transport reply"):
+        b.dispatch(t, action(), lambda started, _: proof(started))
+    u, = governed().outstanding()
+    assert u.phase == "unknown"
+    with pytest.raises(Refused):
+        governed(owner="Tomas",people=("Tomas",)).observe(proof(u))
+    with pytest.raises(Refused):
+        b.observe(replace(proof(u), witness="Mara"))
+    assert b.observe(proof(u)).phase == "delivered"
+    assert not governed().outstanding()
+
+
+def test_governed_fence_never_releases_retry_or_proves_repair(governed):
+    b = governed()
+    b.reserve_idempotency(req())
+    u = b.dispatch(b.read("visit"), action(), lambda *_: None)
+    fence = proof(u,"fenced")
+    f = b.observe(fence)
+    nxt = b.transfer(f,"Tomas")
+    successor = governed(owner="Tomas",remedy="other")
+    assert successor.outstanding() == (nxt,)
+    assert nxt.remedy == "assisted visit"
+    with pytest.raises(Refused):
+        successor.dispatch(nxt, action(), lambda *_: pytest.fail("resent"))
+    repair = replace(proof(nxt,"repaired"), remedy=nxt.remedy)
+    for p in (replace(repair, reference=fence.reference), replace(repair,remedy=None),
+              replace(repair,remedy="other"), replace(repair,witness="Mara")):
+        with pytest.raises(Refused):
+            successor.observe(p)
+    assert successor.outstanding() == (nxt,)
+    assert successor.observe(repair).phase == "repaired"
+    assert not governed().outstanding()
+    assert successor.observe(replace(proof(u), reference=fence.reference)).phase == "disputed"
+    assert governed().outstanding()[0].owner == "Tomas"
+
+
+def test_deferred_governed_report_and_removed_store(governed, tmp_path):
+    from trusted_runtime.integration.report import render_markdown_report
+    b = governed()
+    d = b.assemble(action())
+    assert not d.vita_state["idempotency"]["reservation_attempted"]
+    text = render_markdown_report(d)
+    assert "shared SQLite ledger" in text and "no reservation attempted" in text
+    assert b.outstanding() == ()
+    (tmp_path / "governed.db").unlink()
+    with pytest.raises(sqlite3.OperationalError):
+        b.assemble(action())

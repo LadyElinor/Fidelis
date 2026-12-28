@@ -183,3 +183,5 @@ The initial reference scenario is:
 This is a deliberately high-pressure example that exercises hazard review, runtime gating, warrant, and receipt synthesis.
 
 [Durable reservations and uncertain delivery](docs/GOVERNANCE.md#durable-reservations-and-uncertain-delivery) describes the opt-in SQLite executor, recovery and provider obligations.
+
+The [Fidelis delivery profile](docs/GOVERNANCE.md#required-delivery-profile-in-fidelis) requires a shared v2 ledger, a named custodian and a remedy. It never resends a fenced request.

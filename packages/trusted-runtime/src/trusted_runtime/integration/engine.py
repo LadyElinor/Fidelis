@@ -1778,9 +1778,11 @@ def assemble_execution_decision(
         runtime_disposition=RuntimeDisposition.PROCEED if approved else RuntimeDisposition.CONFIRM_HUMAN,
         transaction_intent=intent,
     )
-    # No call across the executor boundary on review, rejection or a dry run.
+    from trusted_runtime.delivery import GovernedExecutor
+    executor = _RUNTIME_EXECUTOR if reservation_executor is None else reservation_executor
+    governed = isinstance(executor, GovernedExecutor)
+    # No reservation on review, rejection or a dry run.
     if approved:
-        executor = _RUNTIME_EXECUTOR if reservation_executor is None else reservation_executor
         state = executor.reserve_idempotency(req.model_copy(deep=True))
         receipt = state.executor_reservation
         if (not state.reservation_attempted or state.key != key or receipt.key != key
@@ -1788,12 +1790,32 @@ def assemble_execution_decision(
                 or receipt.status != ("duplicate" if state.duplicate_detected else "reserved")
                 or receipt.receipt.reservation_status != receipt.status):
             raise ValueError("unbound reservation receipt")
+    elif governed:
+        state = _reservation_result(req, False, False)
+        state.reservation_scope = "shared_ledger"
+        state.reservation_boundary = executor.ledger
+        state.reservation_durability = "sqlite_full"
+        preview = state.executor_reservation
+        preview.executor_boundary = "no_reservation_attempted"
+        preview.durability = "not_written"
+        preview.executor_interface = preview.receipt.executor_interface = "GovernedExecutor.reserve_idempotency"
     else:
         state = _attempt_process_local_idempotency_reservation(req)
     reservation = dict(consequential=consequential, key=key, approved=approved,
                        verified=_ATTEST_BRIDGE.real_available and attest_ingress_verification.decision_effect == "PASS",
                        binding=intent.authorization_binding_digest, status=state.executor_reservation.status)
-    if state.executor_reservation.receipt.durable:
+    if governed:
+        if approved and (not state.executor_reservation.receipt.durable
+                         or state.reservation_boundary != executor.ledger):
+            raise ValueError("shared ledger receipt required")
+        reservation["profile"] = "governed/v2"
+        if approved:
+            t = executor.read(key)
+            if t is None or (not state.duplicate_detected and t.binding != intent.authorization_binding_digest):
+                raise ValueError("missing committed duty")
+            reservation["duty"] = dict(owner=t.owner, remedy=t.remedy, phase=t.phase,
+                                       outstanding=t.outstanding, revision=t.revision)
+    if governed or state.executor_reservation.receipt.durable:
         reservation["ledger"] = state.reservation_boundary
         reservation["durability"] = state.reservation_durability
     runtime_disposition, guard_note = finish_reservation(guarded, guard_note, reservation)

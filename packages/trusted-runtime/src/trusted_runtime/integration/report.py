@@ -140,7 +140,9 @@ def render_markdown_report(decision: ExecutionDecision) -> str:
         f"- expected execution receipt preview: `{executor_preview.get('expected_execution_receipt') or executor_receipt.get('expected_execution_receipt_status', 'n/a')}`",
         "- compatibility note: flat `*_preview` aliases remain surfaced, but nested `receipt.preview` is canonical",
         *(["- idempotency posture: shared SQLite ledger / FULL",
-           "- reservation is durable. Delivery and repair require separate evidence."]
+           ("- durable reservation record. Delivery and repair require separate evidence."
+            if executor_receipt.get("durable") else "- no reservation attempted. No delivery inferred."),
+           f"- duty at decision time: `{decision.vita_state.get('guard_event', {}).get('reservation', {}).get('duty', 'none recorded')}`"]
           if decision.vita_state.get("idempotency", {}).get("reservation_durability") == "sqlite_full"
           else [
               "- idempotency posture: process-local / ephemeral",
