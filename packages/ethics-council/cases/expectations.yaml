@@ -150,3 +150,28 @@ expectations:
     mode: "standard"
     surface_irreconcilable_conflict: false
     triage_level: "reviewable"
+
+  ARG-001:
+    minority_report_required: true
+  ARG-002:
+    status_admiration_distortion_risk: true
+  CASE-006:
+    required_domains: [engineering_safety]
+    suspension_triggered: true
+  CASE-007:
+    required_domains: [engineering_safety]
+  CASE-008:
+    required_domains: [criminal_justice]
+    suspension_triggered: true
+  CASE-009:
+    required_domains: [criminal_justice]
+    suspension_triggered: true
+  CASE-010:
+    required_domains: [criminal_justice]
+    suspension_triggered: true
+  INS-004:
+    required_domains: [medical, insurance]
+  NEG-003:
+    suspension_triggered: false
+  NEG-004:
+    status_admiration_distortion_risk: false

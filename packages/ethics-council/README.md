@@ -105,3 +105,18 @@ Natural extensions:
 ## License
 
 MIT
+
+## Reconstructing consequential decisions
+
+[Review standard and worked example](DECISION_REVIEW.md) · [Evidence check](decision_review.py)
+
+Run `python3 cli.py --review packet.json` to inspect a case without executing it. Generate a sample with `python3 decision_review.py --example > packet.json`. See the guide for limits.
+
+
+Run this before synthesizing the ethical lenses. Record the strongest minority position even when the majority has authority to proceed. A decision can be valid while serious losses remain.
+
+Pass the decision text and `--review packet.json` together to include findings in the displayed report and the optional JSON and Markdown exports. Source counts do not change the ethical scores.
+
+## Governance handoff
+
+The advisory function `governance_findings(record)` carries suspension, contest, score and required minority review from the synthesis into council-projection/v1. When review is required it preserves attributed concerns. A required review does not establish which participants cast minority votes. The receiving runtime keeps the full record and applies its own explicit action policy.

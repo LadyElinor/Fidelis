@@ -21,6 +21,7 @@ class IntegrationPaths:
     trustworthy_agent_stack_src: Path | None
     sophron_cer_src: Path | None
     attest_agent_conlang_src: Path | None
+    cer_telemetry_src: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -117,6 +118,7 @@ def load_integration_paths() -> IntegrationPaths:
     )
     return IntegrationPaths(
         workspace_root=root,
+        cer_telemetry_src=_first_existing_path("CER_TELEMETRY_SRC", [root / "CER-Telemetry"]),
         meaning_assay_src=meaning_assay_src,
         ethics_council_src=ethics_council_src,
         trustworthy_agent_stack_src=trustworthy_agent_stack_src,
@@ -169,14 +171,14 @@ def detect_integration_mode() -> IntegrationModeReport:
             import_real=trustworthy_agent_stack_available(),
             path_real=_has_required_paths(paths.trustworthy_agent_stack_src, (
                 "examples/minimal_mcp_agent/hash_utils.py",
-                "examples/minimal_mcp_agent/mock_ethics_council.py",
+                "examples/minimal_mcp_agent/council_gates.py",
                 "scripts/route_task.py",
             )),
             behavior_real=real_telemetry_stack_available(),
             path=paths.trustworthy_agent_stack_src,
             required_paths=(
                 "examples/minimal_mcp_agent/hash_utils.py",
-                "examples/minimal_mcp_agent/mock_ethics_council.py",
+                "examples/minimal_mcp_agent/council_gates.py",
                 "scripts/route_task.py",
             ),
             notes=("Behavior-real remains false until the runtime exercises the real TAS helper stack rather than fallback heuristics alone.",),

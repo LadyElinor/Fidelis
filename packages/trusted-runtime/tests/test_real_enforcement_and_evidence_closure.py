@@ -54,18 +54,11 @@ def test_tas_adapter_uses_real_routing_surface_when_available():
     assert disposition in {RuntimeDisposition.PROCEED, RuntimeDisposition.CONFIRM_HUMAN, RuntimeDisposition.HALT}
 
 
-def test_tas_adapter_stub_path_surfaces_incomplete_closure_bar():
+def test_tas_adapter_stub_path_surfaces_incomplete_closure_bar(monkeypatch):
     action = _action()
     council = _council().model_copy(update={"irreversibility_score": 0.9, "suspension_triggers": ["manual review required"]})
-    original_mock = TrustworthyAgentStackAdapter.assess.__globals__.get("MockEthicsCouncil")
-    original_gates = TrustworthyAgentStackAdapter.assess.__globals__.get("hazard_to_required_gates")
-    try:
-        TrustworthyAgentStackAdapter.assess.__globals__["MockEthicsCouncil"] = None
-        TrustworthyAgentStackAdapter.assess.__globals__["hazard_to_required_gates"] = None
-        risk, disposition, vita_state, provenance = TrustworthyAgentStackAdapter().assess(action, council)
-    finally:
-        TrustworthyAgentStackAdapter.assess.__globals__["MockEthicsCouncil"] = original_mock
-        TrustworthyAgentStackAdapter.assess.__globals__["hazard_to_required_gates"] = original_gates
+    monkeypatch.setattr("trusted_runtime.integration.engine.council_gates", None)
+    risk, disposition, vita_state, provenance = TrustworthyAgentStackAdapter().assess(action, council)
 
     assert provenance is AdapterProvenance.STUB
     assert disposition is RuntimeDisposition.HALT

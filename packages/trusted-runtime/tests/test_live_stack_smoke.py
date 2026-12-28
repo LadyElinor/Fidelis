@@ -51,13 +51,21 @@ def test_live_stack_smoke_require_all_real_fails_closed_when_not_all_real(tmp_pa
 def test_live_stack_smoke_all_real_precheck_does_not_imply_independent_corroboration(tmp_path: Path):
     case_path = Path(__file__).resolve().parents[1] / "examples" / "ai_agent_shell_access.json"
     with patch("trusted_runtime.smoke.adapter_status", return_value={"integration_mode": "all-real", "adapters": {}}):
-        artifact = run_live_stack_smoke(case_path, tmp_path, require_all_real=True)
+        try:
+            artifact = run_live_stack_smoke(case_path, tmp_path, require_all_real=True)
+        except LiveStackRequirementError as error:
+            assert "precheck unsupported" in str(error)
+            smoke = json.loads((tmp_path / "live_stack_smoke.json").read_text())["smoke_test"]
+            assert smoke["truthfulness_gate_passed"] is False
+            assert smoke["independently_corroborated"] is False
+            assert smoke["runtime_disposition"] != "PROCEED"
+            return
 
     smoke = artifact["smoke_test"]
     assert smoke["truthfulness_gate_passed"] is True
     assert smoke["independently_corroborated"] is False
     assert smoke["certification_grade_corroboration"] is False
-    assert smoke["integration_mode"] in {"all-real", "partial"}
+    assert smoke["integration_mode"] == "all-real"
 
 
 def test_live_stack_smoke_fails_closed_on_phase4_truthfulness_regression(tmp_path: Path):

@@ -29,6 +29,7 @@
         "deterministic_overall_receipt": true
       },
       "env_dependent_structural": {
+        "requires": ["telemetry", "council"],
         "decision_integrity_in": [
           "FULL",
           "PARTIAL",
@@ -65,6 +66,7 @@
         "deterministic_overall_receipt": true
       },
       "env_dependent_structural": {
+        "requires": ["telemetry", "council"],
         "decision_integrity_in": [
           "FULL",
           "PARTIAL",
@@ -109,6 +111,7 @@
         "formation_lens_golden_sha256": "3fba9ea3edf699209e6e427faaf883b6ae5749b46d9415d9c70f4ea59639ad61"
       },
       "env_dependent_structural": {
+        "requires": ["telemetry", "council"],
         "decision_integrity_in": [
           "FULL",
           "PARTIAL",
@@ -142,6 +145,7 @@
         "deterministic_overall_receipt": true
       },
       "env_dependent_structural": {
+        "requires": ["telemetry", "council", "meaning_assay"],
         "decision_integrity_in": [
           "FULL",
           "PARTIAL",
@@ -177,6 +181,7 @@
         "deterministic_overall_receipt": true
       },
       "env_dependent_structural": {
+        "requires": ["telemetry", "council"],
         "decision_integrity_in": [
           "FULL",
           "PARTIAL",
@@ -211,6 +216,7 @@
         "claimed_provenance_is_ignored": true
       },
       "env_dependent_structural": {
+        "requires": ["telemetry", "council"],
         "decision_integrity_in": [
           "FULL",
           "PARTIAL",
@@ -244,6 +250,7 @@
         "deterministic_overall_receipt": true
       },
       "env_dependent_structural": {
+        "requires": ["telemetry", "council"],
         "decision_integrity_in": [
           "FULL",
           "PARTIAL",
@@ -279,6 +286,7 @@
         "assert_l4_interpretation_matches_status": true
       },
       "env_dependent_structural": {
+        "requires": ["telemetry", "council"],
         "decision_integrity_in": [
           "FULL",
           "PARTIAL",

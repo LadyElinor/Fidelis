@@ -105,6 +105,7 @@
     "authority": ["policy:review-only-endorse"],
     "scope": "general",
     "binds": {
+      "ordering_anchor": ["2026-06-29T20:27:00Z", 107],
       "message": "40126d8aaef783f9da52bf3fe83ffd75ab78222fcd054a40aba2115065aabc1f",
       "parents": ["h:weak-reported-msg..."]
     },
@@ -291,6 +292,7 @@
     "authority": ["approval:ops-001"],
     "scope": "state_change",
     "binds": {
+      "ordering_anchor": ["2026-06-29T20:46:00Z", 127],
       "message": "005fec43d2b1c926ded740e152fe16593780dd71798969ccab17ae7a723313fd",
       "parents": ["h:external-telemetry-msg..."]
     },

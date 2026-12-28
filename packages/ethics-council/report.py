@@ -14,6 +14,15 @@ def to_markdown(record: Dict) -> str:
     lines.append(f"**Decision:** {meta['decision']}")
     lines.append(f"**Timestamp:** {meta['timestamp']}")
     lines.append("")
+    if "decision_review" in record:
+        evidence = record["decision_review"]
+        lines.extend(["## Evidence review", "", "Timing — " + evidence["timing"],
+                      "These are reported claims. The ethical scores remain independent.", ""])
+        for finding in evidence["findings"].values():
+            from html import escape
+            claim = escape(" → ".join(" ".join(v.split()) for v in finding["proposition"]))
+            lines.append(f"- {claim} — {finding['status']} ({finding['origins']} declared origins)")
+        lines.append("")
     if "parse_humility" in record:
         ph = record["parse_humility"]
         lines.append("## Parse humility")

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from trusted_runtime.shared.enums import TripValidationStatus
+from trusted_runtime.integration.l4_closure import local_passed
 from trusted_runtime.shared.models import SophronValidation
 
 
@@ -17,17 +17,23 @@ def build_sophron_validation_envelope(
     degradation_reason: str | None,
     receipt_linkage: bool,
     tas_closure_referenced: bool,
-) -> dict[str, Any]:
+) -> SophronValidation:
     has_partial_sophron_structure = bool(sophron_report) or bool(sophron_signals)
 
-    if sophron_report_valid:
-        validation_status = "VALIDATED"
-    elif degradation_reason is not None:
+    checks = l4_closure.get("closure_checks", {})
+    failed = (degradation_reason is not None or tas_local_validation.get("valid") is False
+              or bool(tas_local_validation.get("violations"))
+              or checks.get("invariants_checked") is False)
+    passed = (not failed and sophron_report_valid is True and sophron_report.get("ok") is True
+              and local_passed(tas_local_validation) and l4_closure.get("closure_complete") is True
+              and checks.get("invariants_checked") is True and all(v is True for v in checks.values())
+              and receipt_linkage is True and tas_closure_referenced is True)
+    if failed:
         validation_status = "FAILED"
+    elif passed:
+        validation_status = "VALIDATED"
     elif tas_local_validation and has_partial_sophron_structure:
         validation_status = "CALIBRATING"
-    elif tas_local_validation:
-        validation_status = "UNAVAILABLE"
     else:
         validation_status = "UNAVAILABLE"
 
@@ -49,6 +55,6 @@ def build_sophron_validation_envelope(
         tas_local_validation=tas_local_validation,
         sophron_report=sophron_report,
         sophron_stdout=sophron_stdout,
-        passed=sophron_report_valid,
+        passed=passed,
         signals=sophron_signals,
     )

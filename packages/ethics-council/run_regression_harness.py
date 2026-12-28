@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 from dataclasses import asdict
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 import yaml
@@ -78,7 +78,7 @@ def extract_signals(record_dict: Dict[str, Any], case_id: str) -> Dict[str, Any]
     adaa = synth.get("dissonance_aware_arbitration", {})
     return {
         "case_id": case_id,
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": datetime.now(timezone.utc).replace(tzinfo=None).isoformat(),
         "detector_overlap_flag": synth.get("detector_overlap_flag", False),
         "suspension_triggered": path.get("suspension_triggered", False),
         "minority_report_required": synth.get("minority_report_required", False),
@@ -139,6 +139,14 @@ def compare_expectations(actual: Dict[str, Any], expected: Dict[str, Any]) -> Di
     if "triage_level" in expected and actual.get("triage_level") != expected["triage_level"]:
         status = "MISMATCH"
         notes.append(f"triage_level: expected {expected['triage_level']} got {actual.get('triage_level')}")
+    for signal in ("status_admiration_distortion_risk", "minority_report_required"):
+        if signal in expected and actual.get(signal) != expected[signal]:
+            status = "MISMATCH"
+            notes.append(f"{signal}: expected {expected[signal]} got {actual.get(signal)}")
+    for domain in expected.get("required_domains", []):
+        if domain not in actual.get("domains_detected_all", []):
+            status = "MISMATCH"
+            notes.append(f"missing required domain: {domain}")
     for forbidden in expected.get("forbidden_domains", []):
         if forbidden in actual.get("domains_detected_all", []):
             status = "MISMATCH"
@@ -160,7 +168,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="EthicsCouncil regression harness")
     parser.add_argument("--cases", nargs="*", help="specific case ids")
     parser.add_argument("--update", action="store_true", help="update baseline from current outputs")
+    parser.add_argument("--check", action="store_true", help="fail on mismatches or missing comparisons")
     args = parser.parse_args()
+    if args.check and args.update:
+        parser.error("--check cannot update its own baseline")
 
     expected = load_expected()
     expectations = load_expectations()
@@ -207,6 +218,18 @@ def main() -> None:
     for comp in comparisons:
         notes = "; ".join(comp["notes"]) if comp["notes"] else "-"
         print(f"{comp['case_id']:<27} {comp['status']:<8} {notes}")
+    if args.check:
+        compared = {row["case_id"] for row in comparisons}
+        required = {case["id"] for case in cases}
+        if args.cases:
+            required.update(wanted)
+        else:
+            required.update(set(expected) | set(expectations) | set(benchmark_ledger))
+        missing = {name.upper() for name in required} - {name.upper() for name in compared}
+        if not compared or missing:
+            raise SystemExit(f"Missing regression comparisons: {sorted(missing)}")
+        if any(row["status"] != "PASS" for row in comparisons):
+            raise SystemExit("Regression mismatch")
     if not comparisons and not args.update:
         print("No baseline comparisons yet. Run with --update first.")
 

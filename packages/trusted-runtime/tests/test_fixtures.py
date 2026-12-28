@@ -7,6 +7,7 @@ import pytest
 
 from trusted_runtime.export import export_decision_payload
 from trusted_runtime.integration.availability import (
+    ethics_council_available,
     meaning_assay_available,
     real_telemetry_stack_available,
 )
@@ -18,7 +19,11 @@ from trusted_runtime.shared.models import ProposedAction
 FIXTURES = json.loads((Path(__file__).parent / "fixtures" / "scenarios.json").read_text())
 SCENARIOS = {k: v for k, v in FIXTURES.items() if not k.startswith("_")}
 
-_ADAPTER_GATES = {"meaning_assay": meaning_assay_available}
+_ADAPTER_GATES = {
+    "meaning_assay": meaning_assay_available,
+    "telemetry": real_telemetry_stack_available,
+    "council": ethics_council_available,
+}
 
 
 def _decide(scenario):
@@ -160,8 +165,13 @@ def test_structural_tier_is_well_formed(name):
 
     assert d.decision_integrity.value in ed["decision_integrity_in"]
 
-    if not real_telemetry_stack_available():
-        pytest.skip(f"{name}: real stack absent; full-integrity contract recorded but not asserted")
+    missing = [dep for dep in ed["requires"] if not _ADAPTER_GATES[dep]()]
+    if missing:
+        assert d.runtime_disposition.value != "PROCEED"
+        if "meaning_assay" in missing:
+            assert d.reconciliation is None
+            assert d.warrant.adapter_provenance.value != "REAL"
+        pytest.skip(f"{name}: full assertion requires {missing}. Checked degraded outcome.")
 
     expected = ed.get("expected_when_full", {})
     if expected.get("runtime_disposition"):

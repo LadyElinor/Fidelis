@@ -474,3 +474,22 @@ def test_unknown_field_inside_binds_rejected():
     }
     with pytest.raises(ValidationError):
         AttestMessage.model_validate(base)
+
+
+def test_denial_cannot_spend_a_nonce():
+    prof = load_profile()
+    prof.trusted_ordering_authority = True
+    v = verifier(profile=prof)
+    message = commit({"nonce": "n"})
+    assert "AUTHORITY_REPLAY_CHECKER_REQUIRED" in v.verify(message)["hard_fail"]
+    v.nonce_replay_checker = InMemoryNonceReplayChecker()
+    assert v.verify(commit({"nonce": "n", "binds": None}))["hard_fail"]
+    assert v.verify(message)["hard_fail"] == []
+    assert "AUTHORITY_NONCE_REPLAYED" in v.verify(message)["hard_fail"]
+
+
+def test_simultaneous_nonce_claims():
+    from concurrent.futures import ThreadPoolExecutor
+    checker = InMemoryNonceReplayChecker()
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        assert sum(pool.map(checker.check, ["same"] * 64)) == 1

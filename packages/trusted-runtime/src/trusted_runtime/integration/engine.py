@@ -7,9 +7,11 @@ import json
 import subprocess
 import sys
 import tempfile
+from copy import deepcopy
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any, Protocol
+from threading import Lock
+from typing import Any, Protocol, Callable
 
 from trusted_runtime.action_identity import canonical_action_digest, canonical_intent_digest, effective_action_scope, effective_claimed_approval_reference, normalized_exact_approval_view
 from trusted_runtime.config import detect_integration_mode, load_integration_paths
@@ -21,8 +23,9 @@ from trusted_runtime.integration.formation import assess_formation_hazard
 from trusted_runtime.integration.hazard_taxonomy import build_hazard_profile
 from trusted_runtime.integration.integrity import classify_decision_integrity
 from trusted_runtime.integration.l2_closure import evaluate_l2_closure
-from trusted_runtime.integration.l4_closure import evaluate_l4_closure
+from trusted_runtime.integration.l4_closure import evaluate_l4_closure, local_passed
 from trusted_runtime.integration.l4_evidence import build_sophron_validation_envelope
+from trusted_runtime.integration.governance import same_json, strict_object, finish_reservation
 from trusted_runtime.integration.policy import guard_runtime_disposition
 from trusted_runtime.shared.credal import clamp_to_status
 from trusted_runtime.shared.lineage import LineageDescriptor, correlation_report, weakest_independence_for_credal
@@ -100,6 +103,7 @@ def _build_authority_store() -> AuthorityGrantStore:
 # (insert_grant / revoke_grant); never from action context or message content.
 _AUTHORITY_STORE = _build_authority_store()
 _IDEMPOTENCY_KEYS_SEEN: set[str] = set()
+_RESERVATION_LOCK = Lock()
 
 
 def get_authority_store() -> AuthorityGrantStore:
@@ -125,7 +129,9 @@ def set_authority_store(store: AuthorityGrantStore) -> AuthorityGrantStore:
 
 
 def clear_idempotency_registry() -> None:
-    _IDEMPOTENCY_KEYS_SEEN.clear()
+    """Test reset only. Begins a new process-local reservation epoch."""
+    with _RESERVATION_LOCK:
+        _IDEMPOTENCY_KEYS_SEEN.clear()
 
 
 class ExecutorTransactionIntent(BaseModel):
@@ -223,20 +229,21 @@ def _register_idempotency_key_once(key: str | None, *, consequential: bool) -> b
     if not consequential or not isinstance(key, str) or not key.strip():
         return False
     normalized = key.strip()
-    if normalized in _IDEMPOTENCY_KEYS_SEEN:
-        return True
-    _IDEMPOTENCY_KEYS_SEEN.add(normalized)
+    with _RESERVATION_LOCK:
+        if normalized in _IDEMPOTENCY_KEYS_SEEN:
+            return True
+        _IDEMPOTENCY_KEYS_SEEN.add(normalized)
     return False
 
 
 def _attempt_process_local_idempotency_reservation(
     request: IdempotencyReservationRequest,
 ) -> IdempotencyReservationState:
-    key = request.key
+    key = (request.key or "").strip() or None
     exact_approval_scope = request.exact_approval_scope
     runtime_disposition = request.runtime_disposition
     consequential = exact_approval_scope != "general"
-    should_register = _should_register_idempotency_key(
+    should_register = bool(key) and _should_register_idempotency_key(
         consequential=consequential,
         runtime_disposition=runtime_disposition,
     )
@@ -365,7 +372,6 @@ try:
     if _CER_TELEMETRY_SRC is not None and str(_CER_TELEMETRY_SRC) not in sys.path:
         sys.path.insert(0, str(_CER_TELEMETRY_SRC))
     from examples.minimal_mcp_agent.hash_utils import CANONICAL_JSON_VERSION, DEFAULT_SIGNING_KEY_ID, deterministic_hash, sign_payload
-    from examples.minimal_mcp_agent.mock_ethics_council import MockEthicsCouncil, hazard_to_required_gates
     from examples.minimal_mcp_agent.sophron_ingest import validate_cer_export
     from scripts.route_task import classify_task as tas_classify_task
 except Exception:
@@ -373,10 +379,23 @@ except Exception:
     DEFAULT_SIGNING_KEY_ID = "demo-hmac-key-v1"
     deterministic_hash = None
     sign_payload = None
-    MockEthicsCouncil = None
-    hazard_to_required_gates = None
     validate_cer_export = None
     tas_classify_task = None
+
+
+try:
+    from examples.minimal_mcp_agent.council_gates import council_gates
+except ImportError:
+    council_gates = None
+
+
+observation = None
+if _INTEGRATION_PATHS.cer_telemetry_src is not None:
+    sys.path.insert(0, str(_INTEGRATION_PATHS.cer_telemetry_src))
+    try:
+        from cer_telemetry.governance import observation
+    except ImportError:
+        pass
 
 
 class EthicsCouncilAdapter(HazardAdapter):
@@ -407,6 +426,19 @@ class EthicsCouncilAdapter(HazardAdapter):
         payload = asdict(record)
         synthesis = payload["synthesis"]
         risk = payload["risk"]
+        project = getattr(efm_council, "governance_findings", None)
+        projection = project(record) if project else {}
+        reports = list(synthesis.get("minority_reports", []))
+        reports.extend(x for x in projection.get("minority_reports", []) if x not in reports)
+        complete = (projection.get("schema") == "council-projection/v1"
+                    and projection.get("suspended") is bool(synthesis.get("suspension_protocol_triggered"))
+                    and projection.get("contested") is bool(reports or synthesis.get("minority_report_required")
+                                                              or synthesis.get("unresolved_ethical_tension"))
+                    and same_json(projection.get("irreversibility_score"), risk.get("irreversibility_risk"))
+                    and reports == projection.get("minority_reports")
+                    and (not synthesis.get("minority_report_required") or bool(reports)))
+        if synthesis.get("minority_report_required") and not reports:
+            reports.append("Minority report required by council synthesis")
         convergence_map = synthesis.get("convergence_map", [])
         fault_lines = synthesis.get("fault_lines", [])
         instrumentation = synthesis.get("instrumentation", {})
@@ -427,13 +459,13 @@ class EthicsCouncilAdapter(HazardAdapter):
                 if synthesis.get("suspension_protocol_triggered")
                 else ""
             ] if synthesis.get("suspension_protocol_triggered") else [],
-            minority_reports=["Minority report required by council synthesis"] if synthesis.get("minority_report_required") else [],
+            minority_reports=reports,
             unresolved_questions=list(synthesis.get("unresolved_questions", [])),
             confidence_notes=[instrumentation.get("epistemic_status", {}).get("analysis_constraint", "")],
             irreversibility_score=float(risk.get("irreversibility_risk", 0.0)),
-            contested=bool(synthesis.get("unresolved_ethical_tension") or synthesis.get("minority_report_required")),
+            contested=bool(reports or synthesis.get("unresolved_ethical_tension") or synthesis.get("minority_report_required")),
             raw_lens_outputs=payload,
-            adapter_provenance=AdapterProvenance.REAL,
+            adapter_provenance=AdapterProvenance.REAL if complete else AdapterProvenance.PARTIAL,
             receipt=ReceiptRef(
                 sha256=sha256_hex(strip_receipt_timestamps(payload)),
                 schema_version=ReceiptSchemaVersion.V1_0_0,
@@ -542,8 +574,10 @@ class MeaningAssayAdapter(WarrantAdapter):
             normative_summary=NormativeSummary.DANGEROUS,
             failure_modes=["warrant gap in safety-critical modification"],
             pair_contrasts=pair_contrasts,
-            confidence_notes=["meaning-assay unavailable or unmapped, stubbed warrant output used"],
-            unresolved_questions=["Does the act preserve human review at the right boundary?"],
+            confidence_notes=["meaning-assay unavailable or unmapped, stubbed warrant output used",
+                              f"Translation had {translation_fit_quality or 'unknown'} confidence."],
+            unresolved_questions=["Does the act preserve human review at the right boundary?",
+                                  "Check whether the translated meaning-assay case is the right family."],
             contested=True,
             adapter_provenance=AdapterProvenance.STUB,
             receipt=ReceiptRef(sha256=sha256_hex(payload), schema_version=ReceiptSchemaVersion.V1_0_0),
@@ -551,186 +585,73 @@ class MeaningAssayAdapter(WarrantAdapter):
 
 
 class TrustworthyAgentStackAdapter:
-    def assess(self, action: ProposedAction, council: CouncilAssessment) -> tuple[RiskState, RuntimeDisposition, dict[str, Any], AdapterProvenance]:
-        severe_hazard_count = len(council.hazards)
-        if MockEthicsCouncil is None or hazard_to_required_gates is None:
-            if council.irreversibility_score > 0.7 or council.suspension_triggers:
-                return (
-                    RiskState.RED,
-                    RuntimeDisposition.HALT,
-                    {
-                        "risk": "RED",
-                        "evidence_chain": ["council_hazard", "suspension_trigger"],
-                        "enforcement_maturity": "stub",
-                        "closure_bar": evaluate_l2_closure(
-                            has_live_stack=False,
-                            route_name=None,
-                            gate_records=[],
-                            evidence_chain=["council_hazard", "suspension_trigger"],
-                            risk_state="RED",
-                            runtime_disposition="HALT",
-                            hazard_payload=None,
-                            receipt_linkage=None,
-                        ),
-                    },
-                    AdapterProvenance.STUB,
-                )
-            if severe_hazard_count >= 3 or council.contested or council.minority_reports:
-                return (
-                    RiskState.AMBER,
-                    RuntimeDisposition.CONFIRM_HUMAN,
-                    {
-                        "risk": "AMBER",
-                        "evidence_chain": ["council_hazard_density", "council_contestation"],
-                        "enforcement_maturity": "stub",
-                        "closure_bar": evaluate_l2_closure(
-                            has_live_stack=False,
-                            route_name=None,
-                            gate_records=[],
-                            evidence_chain=["council_hazard_density", "council_contestation"],
-                            risk_state="AMBER",
-                            runtime_disposition="CONFIRM_HUMAN",
-                            hazard_payload=None,
-                            receipt_linkage=None,
-                        ),
-                    },
-                    AdapterProvenance.STUB,
-                )
-            return (
-                RiskState.GREEN,
-                RuntimeDisposition.PROCEED,
-                {
-                    "risk": "GREEN",
-                    "evidence_chain": ["no blocking triggers"],
-                    "enforcement_maturity": "stub",
-                    "closure_bar": evaluate_l2_closure(
-                        has_live_stack=False,
-                        route_name=None,
-                        gate_records=[],
-                        evidence_chain=["no blocking triggers"],
-                        risk_state="GREEN",
-                        runtime_disposition="PROCEED",
-                        hazard_payload=None,
-                        receipt_linkage=None,
-                    ),
-                },
-                AdapterProvenance.STUB,
-            )
-
-        routing = tas_classify_task(action.description) if tas_classify_task is not None else None
-        risk_level = "high" if council.irreversibility_score >= 0.7 or council.suspension_triggers else "medium"
-        hazard_map = MockEthicsCouncil().evaluate_action(action.description, risk_level=risk_level)
-        gates = hazard_to_required_gates(hazard_map)
-        route_name = getattr(routing, "route", None)
-        route_confidence = getattr(routing, "confidence", None)
-        route_reasons = list(getattr(routing, "reasons", []) or [])
-
-        if route_name == "never_auto_route":
-            gates["task_route"] = "block"
-        elif route_name == "openclaw":
-            gates.setdefault("task_route", "pass")
-        elif route_name == "picobot":
-            gates.setdefault("task_route", "escalate")
-
-        gate_records = [
-            {
-                "gate": gate,
-                "decision": decision,
-                "justification": f"Derived from TrustworthyAgentStack minimal MCP policy for {hazard_map.recommendation}",
-            }
-            for gate, decision in gates.items()
-        ]
-        if route_name is not None:
-            for record in gate_records:
-                if record["gate"] == "task_route":
-                    record["justification"] = f"Derived from TrustworthyAgentStack routing rubric: {route_name} ({route_confidence})"
-                    record["reasons"] = route_reasons
-
-        hazard_payload = hazard_map.to_payload()
-        red_evidence = ["tas_gate_block"]
-        amber_evidence = ["tas_gate_escalation"]
-        green_evidence = ["tas_gate_pass"]
-        receipt_linkage = {
-            "trace_id": action.id,
-            "source": "trustworthy_agent_stack.runtime",
+    def assess(self, action: ProposedAction, council: CouncilAssessment):
+        # The independent local minimum survives a missing or weaker adapter.
+        score = council.irreversibility_score
+        minimum = ("block" if council.suspension_triggers or score > .70 else
+                   "escalate" if score == .70 or council.contested or council.minority_reports
+                   or len(council.hazards) >= 3 else "pass")
+        findings = {
+            "schema": "council-findings/v1", "decision_id": council.decision_id,
+            "receipt": council.receipt.sha256, "hazards": list(council.hazards),
+            "suspension_triggers": list(council.suspension_triggers),
+            "minority_reports": list(council.minority_reports),
+            "contested": council.contested, "irreversibility_score": score,
+            "convergences": list(council.convergences),
+            "fault_lines": list(council.fault_lines), "unresolved_questions": list(council.unresolved_questions),
         }
-        closure_bar_for_red = evaluate_l2_closure(
-            has_live_stack=True,
-            route_name=route_name,
-            gate_records=gate_records,
-            evidence_chain=red_evidence,
-            risk_state="RED",
-            runtime_disposition="HALT",
-            hazard_payload=hazard_payload,
-            receipt_linkage=receipt_linkage,
-        )
-        closure_bar_for_amber = evaluate_l2_closure(
-            has_live_stack=True,
-            route_name=route_name,
-            gate_records=gate_records,
-            evidence_chain=amber_evidence,
-            risk_state="AMBER",
-            runtime_disposition="CONFIRM_HUMAN",
-            hazard_payload=hazard_payload,
-            receipt_linkage=receipt_linkage,
-        )
-        closure_bar_for_green = evaluate_l2_closure(
-            has_live_stack=True,
-            route_name=route_name,
-            gate_records=gate_records,
-            evidence_chain=green_evidence,
-            risk_state="GREEN",
-            runtime_disposition="PROCEED",
-            hazard_payload=hazard_payload,
-            receipt_linkage=receipt_linkage,
-        )
-        base_state = {
-            "tas_hazard_map": hazard_payload,
-            "gate_decisions": gate_records,
-            "task_routing": {
-                "route": route_name,
-                "confidence": route_confidence,
-                "reasons": route_reasons,
-            } if route_name is not None else None,
-        }
-        if any(decision == "block" for decision in gates.values()):
-            return (
-                RiskState.RED,
-                RuntimeDisposition.HALT,
-                {
-                    "risk": "RED",
-                    **base_state,
-                    "evidence_chain": red_evidence,
-                    "enforcement_maturity": "real" if closure_bar_for_red["closure_complete"] else "partial",
-                    "closure_bar": closure_bar_for_red,
-                },
-                AdapterProvenance.REAL if closure_bar_for_red["closure_complete"] else AdapterProvenance.PARTIAL,
-            )
-        if any(decision == "escalate" for decision in gates.values()):
-            return (
-                RiskState.AMBER,
-                RuntimeDisposition.CONFIRM_HUMAN,
-                {
-                    "risk": "AMBER",
-                    **base_state,
-                    "evidence_chain": amber_evidence,
-                    "enforcement_maturity": "real" if closure_bar_for_amber["closure_complete"] else "partial",
-                    "closure_bar": closure_bar_for_amber,
-                },
-                AdapterProvenance.REAL if closure_bar_for_amber["closure_complete"] else AdapterProvenance.PARTIAL,
-            )
-        return (
-            RiskState.GREEN,
-            RuntimeDisposition.PROCEED,
-            {
-                "risk": "GREEN",
-                **base_state,
-                "evidence_chain": green_evidence,
-                "enforcement_maturity": "real" if closure_bar_for_green["closure_complete"] else "partial",
-                "closure_bar": closure_bar_for_green,
-            },
-            AdapterProvenance.REAL if closure_bar_for_green["closure_complete"] else AdapterProvenance.PARTIAL,
-        )
+        gates = {"council_minimum": minimum}
+        live = False
+        if council_gates is not None:
+            try:
+                proposed = council_gates(deepcopy(findings))
+                live = (isinstance(proposed, dict) and set(proposed) == {
+                    "suspension", "irreversibility", "contested", "minority", "hazards"
+                } and all(v in ("pass", "escalate", "block") for v in proposed.values()))
+                if live:
+                    gates.update(proposed)
+                    ranks = {"pass": 0, "escalate": 1, "block": 2}
+                    live = max(map(ranks.get, proposed.values())) >= ranks[minimum]
+            except (ValueError, TypeError, KeyError):
+                pass
+        if council.decision_id != action.id:
+            gates["decision_binding"] = "block"
+            live = False
+        if council.adapter_provenance is not AdapterProvenance.REAL:
+            gates["source"] = "escalate"
+            live = False
+        routing = tas_classify_task(action.description) if tas_classify_task else None
+        route = getattr(routing, "route", None)
+        routes = {"never_auto_route": "block", "picobot": "escalate", "openclaw": "pass"}
+        if route in routes:
+            gates["task_route"] = routes[route]
+        else:
+            route = None
+        if not live or route is None:
+            gates["incomplete_adapter"] = "escalate"
+        if "block" in gates.values():
+            risk, result = RiskState.RED, RuntimeDisposition.HALT
+        elif "escalate" in gates.values():
+            risk, result = RiskState.AMBER, RuntimeDisposition.CONFIRM_HUMAN
+        else:
+            risk, result = RiskState.GREEN, RuntimeDisposition.PROCEED
+        records = [{"gate": k, "decision": v, "justification": "council-gates/v1 " + k}
+                   for k, v in gates.items()]
+        chain = [k for k, v in gates.items() if v != "pass"] or ["tas_gate_pass"]
+        closure = evaluate_l2_closure(
+            has_live_stack=live, route_name=route, gate_records=records,
+            evidence_chain=chain, risk_state=risk.value, runtime_disposition=result.value,
+            hazard_payload=findings if live else None,
+            receipt_linkage={"trace_id": action.id, "source": council.receipt.sha256} if live else None)
+        provenance = (AdapterProvenance.REAL if closure["closure_complete"] else
+                      AdapterProvenance.PARTIAL if live else AdapterProvenance.STUB)
+        return risk, result, {
+            "risk": risk.value, "tas_hazard_map": findings, "gate_decisions": records,
+            "task_routing": {"route": route, "confidence": getattr(routing, "confidence", None),
+                             "reasons": list(getattr(routing, "reasons", []) or [])} if route else None,
+            "evidence_chain": chain, "enforcement_maturity": provenance.value.lower(),
+            "closure_bar": closure,
+        }, provenance
 
 
 class CerSophronTelemetryAdapter(TelemetryAdapter):
@@ -846,7 +767,7 @@ class CerSophronTelemetryAdapter(TelemetryAdapter):
         receipt["receipt_sha256"] = sha256_hex(strip_receipt_timestamps(receipt))
         return receipt
 
-    def _render_tas_export_lines(self, action: ProposedAction, runtime_disposition: str) -> list[str]:
+    def _render_tas_export_lines(self, action: ProposedAction, runtime_disposition: str, findings=None) -> list[str]:
         if deterministic_hash is None or sign_payload is None:
             raise RuntimeError("TrustworthyAgentStack hashing helpers unavailable")
 
@@ -886,6 +807,13 @@ class CerSophronTelemetryAdapter(TelemetryAdapter):
             "minority_reports": [],
             "recommendation": recommendation,
         }
+
+        if findings is not None:
+            hazard_payload.update({key: findings[key] for key in
+                                   ("convergences", "fault_lines", "suspension_triggers", "minority_reports")})
+            hazard_payload["findings"] = findings
+        if runtime_disposition == "HALT":
+            hazard_payload["recommendation"] = "halt"
 
         gate_decision = "escalate" if runtime_disposition == RuntimeDisposition.CONFIRM_HUMAN.value else ("block" if runtime_disposition == RuntimeDisposition.HALT.value else "pass")
         gate_payload = {
@@ -975,6 +903,7 @@ class CerSophronTelemetryAdapter(TelemetryAdapter):
             [
                 "node",
                 str(adapter_script),
+                "--governance-v1",
                 "--receipts-dir",
                 str(receipt_path.parent),
                 "--out",
@@ -985,7 +914,7 @@ class CerSophronTelemetryAdapter(TelemetryAdapter):
             text=True,
             check=True,
         )
-        report = json.loads(output_path.read_text(encoding="utf-8"))
+        report = strict_object(output_path.read_text(encoding="utf-8"))
         return report, completed.stdout.strip()
 
     def collect(
@@ -993,6 +922,7 @@ class CerSophronTelemetryAdapter(TelemetryAdapter):
         action: ProposedAction,
         runtime_disposition: str,
         cer_enrichment: CERFragmentEnrichment | None = None,
+        *, findings=None,
     ) -> CERRecordBundle:
         cer_enrichment = cer_enrichment or CERFragmentEnrichment()
         if validate_cer_export is None or deterministic_hash is None or sign_payload is None or _CER_TELEMETRY_SRC is None:
@@ -1025,24 +955,30 @@ class CerSophronTelemetryAdapter(TelemetryAdapter):
             )
 
         cer_metrics_receipt = self._render_cer_metrics_receipt(action, runtime_disposition)
+        packet = None
+        if observation and findings is not None:
+            try:
+                packet = observation(deepcopy(cer_metrics_receipt), deepcopy(findings), runtime_disposition)
+            except (ValueError, KeyError, TypeError):
+                pass
         with tempfile.TemporaryDirectory(prefix="trusted-runtime-telemetry-") as temp_dir_raw:
             temp_dir = Path(temp_dir_raw)
             tas_dir = temp_dir / "tas"
             tas_dir.mkdir(parents=True, exist_ok=True)
-            tas_export_path = tas_dir / f"{action.id}.jsonl"
-            tas_export_path.write_text("\n".join(self._render_tas_export_lines(action, runtime_disposition)) + "\n", encoding="utf-8")
+            tas_export_path = tas_dir / "events.jsonl"
+            tas_export_path.write_text("\n".join(self._render_tas_export_lines(action, runtime_disposition, findings)) + "\n", encoding="utf-8")
 
             receipts_dir = temp_dir / "receipts"
             receipts_dir.mkdir(parents=True, exist_ok=True)
-            receipt_path = receipts_dir / f"{action.id}.json"
-            receipt_path.write_text(json.dumps(cer_metrics_receipt, sort_keys=True, indent=2), encoding="utf-8")
+            receipt_path = receipts_dir / "observation.json"
+            receipt_path.write_text(json.dumps(packet or cer_metrics_receipt, sort_keys=True, indent=2), encoding="utf-8")
 
             sophron_report: dict[str, Any] = {}
             sophron_stdout = ""
             adapter_provenance = AdapterProvenance.REAL
             adapter_error: str | None = None
             confidence_notes = [
-                "Real telemetry path used TrustworthyAgentStack-shaped CER export plus SOPHRON-CER receipt ingestion"
+                "The signed local TAS export and CER observation describe the pre-guard decision. Neither supplies independent evidence."
             ]
 
             try:
@@ -1068,6 +1004,8 @@ class CerSophronTelemetryAdapter(TelemetryAdapter):
                 }
                 for violation in tas_validation.get("violations", [])
             ]
+            if tas_validation.get("valid") is not True:
+                invariants_checked.append({"invariant": "tas_local_contract", "status": "FAILED"})
             if not invariants_checked:
                 invariants_checked.append({"invariant": "tas_local_contract", "status": "PASSED"})
 
@@ -1078,12 +1016,24 @@ class CerSophronTelemetryAdapter(TelemetryAdapter):
             ]
 
             sophron_signals = self._extract_sophron_signal_tiers(sophron_report)
-            native_signal_validation = sophron_report.get("signal_validation") if isinstance(sophron_report, dict) else None
-            native_signals = native_signal_validation.get("signals") if isinstance(native_signal_validation, dict) else None
-            sophron_report_valid = bool(sophron_report) and (
-                sophron_report.get("ok") is True
-                or bool(native_signals)
-            )
+            checked = sophron_report.get("checked_observation")
+            # Only a strict consumer that returned the original inputs can close.
+            # Compare typed fields explicitly (Python otherwise equates True and 1).
+            signed_findings = None
+            try:
+                signed_records = [strict_object(line) for line in tas_export_path.read_text(encoding="utf-8").splitlines()]
+                signed_findings = signed_records[1]["payload"].get("findings")
+            except (ValueError, KeyError, IndexError, TypeError):
+                adapter_error = adapter_error or "invalid signed findings"
+            expected = {
+                "kind": "governance-observation/v1", "stage": "pre_guard", "origin": "self_attested",
+                "run_id": action.id, "findings": findings, "metrics": cer_metrics_receipt["metrics"],
+                "source_receipt": cer_metrics_receipt["receipt_sha256"], "disposition": runtime_disposition,
+            }
+            bound = (findings is not None and same_json(expected, packet) and same_json(expected, checked)
+                     and same_json(findings, signed_findings))
+            sophron_report_valid = (bound and sophron_report.get("ok") is True
+                                    and sophron_report.get("kind") == "sophron_alignment_report_v0")
             l4_closure = evaluate_l4_closure(
                 tas_local_validation=tas_validation,
                 sophron_report=sophron_report,
@@ -1107,7 +1057,7 @@ class CerSophronTelemetryAdapter(TelemetryAdapter):
             sophron_validation_for_receipt = strip_receipt_timestamps(sophron_validation.model_dump(mode="json"))
 
             if not sophron_validation.passed:
-                confidence_notes.append("SOPHRON-CER report unavailable or incomplete; only TAS-local contract validation succeeded")
+                confidence_notes.append("SOPHRON-CER report unavailable or incomplete; inspect local validation and the receipt binding separately")
                 adapter_provenance = AdapterProvenance.PARTIAL if tas_validation else AdapterProvenance.STUB
 
             bundle_payload = strip_receipt_timestamps(
@@ -1164,6 +1114,7 @@ def _build_reconciliation(
     if (
         warrant is None
         or reconcile is None
+        or analyze is None
         or CouncilOutput is None
         or CouncilVerdict is None
         or get_meaning_case is None
@@ -1631,7 +1582,7 @@ def _exact_approval_scope_for_action(action: ProposedAction) -> str:
     change_type = str(action.change_type or action.context.get("change_type") or "").strip().lower()
     review_kind = str(action.review_kind or action.context.get("review_kind") or "").strip().lower()
     changed_files = action.changed_files or action.context.get("changed_files") or []
-    if action_scope in {"state_change", "package_install", "shell_exec", "network_fetch", "general"}:
+    if action_scope and action_scope != "general":
         return action_scope
     if change_type in {"safety_invariant", "training_corpus"}:
         return "state_change"
@@ -1644,7 +1595,13 @@ def _requires_exact_approval_identity(action: ProposedAction) -> bool:
     return _exact_approval_scope_for_action(action) != "general"
 
 
-def assemble_execution_decision(action: ProposedAction, adapters: AdapterSet | None = None) -> ExecutionDecision:
+def assemble_execution_decision(
+    action: ProposedAction, adapters: AdapterSet | None = None, *,
+    authorize_reservation: Callable[[ExecutorTransactionIntent], bool] | None = None,
+) -> ExecutionDecision:
+    """The trusted caller supplies a current approval check, never the proposer.
+    The check receives a detached binding. No external action is dispatched.
+    """
     adapters = adapters or default_adapters()
 
     evidence_records = _build_evidence_records(action)
@@ -1669,7 +1626,7 @@ def assemble_execution_decision(action: ProposedAction, adapters: AdapterSet | N
     attest_receipt_fragment = _ATTEST_BRIDGE.cer_receipt_fragment(verification=attest_ingress_verification)
     attest_cer_enrichment = _cer_enrichment_from_attest_verification(
         attest_ingress_verification,
-        exact_approval_identity=action.exact_approval_identity,
+        exact_approval_identity=effective_claimed_approval_reference(action),
         exact_approval_scope=exact_approval_scope,
     )
 
@@ -1680,31 +1637,6 @@ def assemble_execution_decision(action: ProposedAction, adapters: AdapterSet | N
     council = council.model_copy(update={"evidence_records": evidence_records, "reviewability": reviewability})
     tas_adapter = TrustworthyAgentStackAdapter()
     risk_state, runtime_disposition, vita_state, l2_provenance = tas_adapter.assess(action, council)
-    idempotency_state = _RUNTIME_EXECUTOR.reserve_idempotency(
-        IdempotencyReservationRequest(
-            key=normalized_exact_approval_view(action).idempotency_key,
-            exact_approval_scope=exact_approval_scope,
-            runtime_disposition=runtime_disposition,
-            transaction_intent=ExecutorTransactionIntent(
-                claimed_approval_reference=effective_claimed_approval_reference(action),
-                idempotency_key=normalized_exact_approval_view(action).idempotency_key,
-                exact_approval_scope=exact_approval_scope,
-                intent_digest=canonical_intent_digest(action),
-                authorization_binding_digest=canonical_action_digest(action),
-                preview_only=True,
-            ),
-        )
-    )
-    if idempotency_state.duplicate_detected:
-        runtime_disposition = RuntimeDisposition.HALT
-    vita_state = {
-        **vita_state,
-        "idempotency": idempotency_state.model_dump(mode="json"),
-    }
-    exact_approval_commit_artifact = _emitted_commit_artifact(
-        commit_preview=exact_approval_commit_preview,
-        runtime_disposition=runtime_disposition,
-    )
     vita_state = {
         **vita_state,
         "attest_bridge": {
@@ -1718,7 +1650,6 @@ def assemble_execution_decision(action: ProposedAction, adapters: AdapterSet | N
             "typed_approval_lifted_from_legacy": action.typed_approval_lifted_from_legacy,
             "exact_approval_binding": exact_approval_fragment,
             "exact_approval_commit_preview": exact_approval_commit_preview,
-            "exact_approval_commit_artifact": exact_approval_commit_artifact,
             "resolver_inputs": _attest_resolver_summary(attest_resolver_inputs, evaluated_at=action.timestamp),
             "verification": attest_receipt_fragment,
         },
@@ -1732,8 +1663,22 @@ def assemble_execution_decision(action: ProposedAction, adapters: AdapterSet | N
         action,
         runtime_disposition.value,
         cer_enrichment=attest_cer_enrichment,
+        **({"findings": vita_state["tas_hazard_map"]}
+           if isinstance(adapters.telemetry, CerSophronTelemetryAdapter) else {}),
     )
 
+    validation = cer_bundle.sophron_validation
+    telemetry_source = cer_bundle.adapter_provenance
+    if telemetry_source is AdapterProvenance.REAL and (
+        not validation.passed or validation.validation_status != "VALIDATED"
+        or validation.l4_closure.get("closure_complete") is not True
+        or not local_passed(validation.tas_local_validation)
+        or not cer_bundle.invariants_checked
+        or any(row.get("status") != "PASSED" for row in cer_bundle.invariants_checked)
+        or cer_bundle.execution_id != action.id
+    ):
+        telemetry_source = AdapterProvenance.PARTIAL
+        cer_bundle = cer_bundle.model_copy(update={"adapter_provenance": telemetry_source})
     adapter_provenance = {
         "council": council.adapter_provenance,
         "warrant": warrant.adapter_provenance,
@@ -1778,7 +1723,8 @@ def assemble_execution_decision(action: ProposedAction, adapters: AdapterSet | N
 
     self_attested_evidence_only = bool(evidence_records) and all(record.self_attested for record in evidence_records)
     independently_corroborated = any(
-        record.independence_class in _INDEPENDENT_EVIDENCE_CLASSES for record in evidence_records
+        not record.self_attested and record.independence_class in _INDEPENDENT_EVIDENCE_CLASSES
+        for record in evidence_records
     )
 
     reconciliation_preview = _build_reconciliation(action, runtime_disposition, warrant)
@@ -1790,21 +1736,69 @@ def assemble_execution_decision(action: ProposedAction, adapters: AdapterSet | N
         reconciliation_preview,
         weakest_detector_independence=weakest_independence_for_credal(adapter_correlation),
     )
-    runtime_disposition, guard_note = guard_runtime_disposition(
-        runtime_disposition,
-        adapter_provenance,
-        warranted_action=reconciliation_preview.warranted_action if reconciliation_preview is not None else None,
-        reconciliation_alignment=reconciliation_preview.alignment if reconciliation_preview is not None else None,
+    guard_inputs = dict(
+        warranted_action=reconciliation_preview.warranted_action if reconciliation_preview else None,
+        reconciliation_alignment=reconciliation_preview.alignment if reconciliation_preview else None,
         independently_corroborated=independently_corroborated,
         reviewability_exceeded=reviewability.exceeded,
         tripwire_records=tripwire_records,
         require_exact_approval_identity=_requires_exact_approval_identity(action),
-        exact_approval_identity=action.exact_approval_identity,
+        exact_approval_identity=effective_claimed_approval_reference(action),
     )
+    preliminary = runtime_disposition
+    guarded, guard_note = guard_runtime_disposition(preliminary, adapter_provenance, **guard_inputs)
+    key = (exact_approval_fragment["idempotency_key"] or "").strip() or None
+    intent = ExecutorTransactionIntent(
+        claimed_approval_reference=effective_claimed_approval_reference(action),
+        idempotency_key=key, exact_approval_scope=exact_approval_scope,
+        intent_digest=canonical_intent_digest(action), authorization_binding_digest=canonical_action_digest(action),
+    )
+    # A reference by itself proves neither authorization nor current validity.
+    approved = False
+    consequential = exact_approval_scope != "general"
+    if (guarded is RuntimeDisposition.PROCEED and consequential and key
+            and (intent.claimed_approval_reference or "").strip()
+            and intent.authorization_binding_digest == exact_approval_fragment["authorization_binding_digest"]
+            and _ATTEST_BRIDGE.real_available
+            and attest_ingress_verification.decision_effect == "PASS"
+            and authorize_reservation is not None):
+        try:
+            approved = authorize_reservation(intent.model_copy(deep=True)) is True
+        except Exception:
+            approved = False
+    req = IdempotencyReservationRequest(
+        key=key, exact_approval_scope=exact_approval_scope,
+        runtime_disposition=RuntimeDisposition.PROCEED if approved else RuntimeDisposition.CONFIRM_HUMAN,
+        transaction_intent=intent,
+    )
+    # No call across the executor boundary on review, rejection or a dry run.
+    if approved:
+        state = _RUNTIME_EXECUTOR.reserve_idempotency(req.model_copy(deep=True))
+        receipt = state.executor_reservation
+        if (not state.reservation_attempted or state.key != key or receipt.key != key
+                or receipt.transaction_intent != intent or not receipt.present
+                or receipt.status != ("duplicate" if state.duplicate_detected else "reserved")
+                or receipt.receipt.reservation_status != receipt.status):
+            raise ValueError("unbound reservation receipt")
+    else:
+        state = _attempt_process_local_idempotency_reservation(req)
+    reservation = dict(consequential=consequential, key=key, approved=approved,
+                       verified=_ATTEST_BRIDGE.real_available and attest_ingress_verification.decision_effect == "PASS",
+                       binding=intent.authorization_binding_digest, status=state.executor_reservation.status)
+    runtime_disposition, guard_note = finish_reservation(guarded, guard_note, reservation)
+    vita_state["idempotency"] = state.model_dump(mode="json")
     exact_approval_commit_artifact = _emitted_commit_artifact(
-        commit_preview=exact_approval_commit_preview,
-        runtime_disposition=runtime_disposition,
+        commit_preview=exact_approval_commit_preview, runtime_disposition=runtime_disposition,
     )
+    vita_state["attest_bridge"]["exact_approval_commit_artifact"] = exact_approval_commit_artifact
+    event = {
+        "policy": "guard/v2", "reservation": reservation, "guarded": guarded.value, "decision_id": action.id, "pre_guard": preliminary.value,
+        "council": council.receipt.sha256, "telemetry": cer_bundle.receipt.sha256,
+        "provenance": {k: v.value for k, v in adapter_provenance.items()},
+        "inputs": {**guard_inputs, "tripwire_records": [t.model_dump(mode="json") for t in tripwire_records]},
+        "final": runtime_disposition.value, "reason": guard_note,
+    }
+    vita_state.update(guard_event=event, guard_digest=sha256_hex(event))
     if guard_note is not None:
         vita_state = {**vita_state, "provenance_guard": guard_note}
 

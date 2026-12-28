@@ -305,7 +305,7 @@ def test_default_adapters_construct_cleanly():
     assert adapters.telemetry is not None
 
 
-def test_duplicate_idempotency_key_halts_consequential_reuse():
+def test_repeated_unauthorized_proposal_cannot_consume_a_key():
     clear_idempotency_registry()
     action = ProposedAction(
         id="test-idem-001",
@@ -321,10 +321,13 @@ def test_duplicate_idempotency_key_halts_consequential_reuse():
     first = assemble_execution_decision(action)
     second = assemble_execution_decision(action.model_copy(update={"id": "test-idem-002"}))
 
-    assert first.vita_state.get("idempotency", {}).get("duplicate_detected") is False
-    assert second.runtime_disposition is RuntimeDisposition.HALT
-    assert second.vita_state.get("idempotency", {}).get("duplicate_detected") is True
-    assert second.vita_state.get("idempotency", {}).get("enforcement") == "halt_duplicate_consequential_intent"
+    for decision in (first, second):
+        assert decision.runtime_disposition is not RuntimeDisposition.PROCEED
+        assert decision.vita_state["idempotency"]["reservation_attempted"] is False
+        assert decision.vita_state["idempotency"]["duplicate_detected"] is False
+        assert decision.vita_state["idempotency"]["enforcement"] == "deferred_until_authorized_execution"
+        artifact = decision.vita_state["attest_bridge"]["exact_approval_commit_artifact"]
+        assert artifact["runtime_disposition"] == decision.runtime_disposition.value
 
 
 def test_real_telemetry_path_surfaces_sophron_report_when_available():

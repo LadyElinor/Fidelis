@@ -93,3 +93,7 @@ The package still contains committed `tmp_moltx_*.mjs` scratch/research scripts,
 
 ## License
 TBD
+
+## Governance observations
+
+[The versioned producer](cer_telemetry/governance.py) binds the preliminary disposition to a council assessment, its case and the three binary observations consumed by SOPHRON-CER. It retains self-attested origin. Existing unsigned JSONL exports remain inventory data. Run `python -m unittest discover -s test` alongside the Node tests.

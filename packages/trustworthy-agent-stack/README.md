@@ -90,3 +90,18 @@ The repo now includes a small adversarial test matrix aimed at prompt-injection,
 ## Warrant assay seam
 
 The CER/SOPHRON contract now reserves a `warrant_assay` record type for a future bridge to `meaning-assay`. In the current repo state, validator support exists for that record shape so a warrant layer can be added as a receipt-bearing artifact without reworking the downstream verification contract.
+
+## Reconstructing consequential decisions
+
+[Review standard and worked example](DECISION_REVIEW.md) · [Evidence check](decision_review.py)
+
+Run `python3 scripts/route_task.py --review packet.json` to inspect a case without executing it. Generate a sample with `python3 decision_review.py --example > packet.json`. See the guide for limits.
+
+
+Use this beside routing and VITA receipts. Separate permission, dispatch, remote completion and verified effect. A missing reply can leave an action in flight.
+
+Pass a task and `--review packet.json` together to include the evidence findings beside the routing decision. No evidence packet can override the route or grant execution permission.
+
+## Council gate contract
+
+[Council gates](examples/minimal_mcp_agent/council_gates.py) consumes the actual council findings. Review at exactly 0.70, halt above it or on suspension, and preserve a dispute, minority report or three hazards as separate grounds for review. The mock remains a demonstration. The ten-type ingestion validator and the three-type demo-envelope validator cover different inputs.

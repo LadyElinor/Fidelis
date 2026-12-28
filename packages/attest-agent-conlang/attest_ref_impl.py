@@ -5,6 +5,7 @@ import hashlib
 import json
 import unicodedata
 from collections import deque
+from threading import Lock
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Protocol, Set, Tuple
@@ -145,12 +146,14 @@ class StaticNonceReplayChecker:
 class InMemoryNonceReplayChecker:
     def __init__(self, seen: Optional[Set[str]] = None):
         self.seen = set(seen or set())
+        self._lock = Lock()
 
     def check(self, nonce: str) -> bool:
-        if nonce in self.seen:
-            return False
-        self.seen.add(nonce)
-        return True
+        with self._lock:
+            if nonce in self.seen:
+                return False
+            self.seen.add(nonce)
+            return True
 
 
 class StaticGroundsResolver:
@@ -434,7 +437,7 @@ class AttestVerifier:
         self.grounds_resolver = grounds_resolver or FailClosedResolver()
         self.authority_resolver = authority_resolver or FailClosedAuthorityResolver()
         self.signature_verifier = signature_verifier or Ed25519SignatureVerifier(self.profile.signer_public_keys)
-        self.nonce_replay_checker = nonce_replay_checker or AllowAllNonceReplayChecker()
+        self.nonce_replay_checker = nonce_replay_checker
 
     def max_chain_strength(self, chain: List[AttestMessage]) -> int:
         strengths = [self.profile.strength_of(m.warrant.type) for m in chain if m.warrant]
@@ -559,11 +562,8 @@ class AttestVerifier:
                 errors.append("AUTHORITY_EXPIRED")
             else:
                 errors.append("AUTHORITY_EXPIRED_SOFT")
-        if d.nonce is None and (self.profile.nonce_required_for_authority or self.profile.trusted_ordering_authority):
+        if not (d.nonce or "").strip() and (self.profile.nonce_required_for_authority or self.profile.trusted_ordering_authority):
             errors.append("AUTHORITY_NONCE_REQUIRED")
-        elif d.nonce is not None and self.profile.trusted_ordering_authority:
-            if not self.nonce_replay_checker.check(d.nonce):
-                errors.append("AUTHORITY_NONCE_REPLAYED")
         if not self._scope_covers(d.scope, msg.action_scope):
             errors.append("AUTHORITY_SCOPE_NOT_COVERED")
         if d.type == "DELEGATED":
@@ -820,5 +820,15 @@ class AttestVerifier:
 
         if msg.mode == "opaque":
             result["pass_scope_limit"].append("OPAQUE_PAYLOAD_TRUTH_BINDING_LIMIT")
+
+        # Consume only on a clean authority-bearing verification. Verification
+        # is separate from runtime reservation and never runs during guard replay.
+        if (self.profile.trusted_ordering_authority and msg.frame in self.profile.authority_required_frames
+                and authority_valid and not any(result[k] for k in ("hard_fail", "soft_flag", "pass_scope_limit"))):
+            checker = self.nonce_replay_checker
+            if checker is None or isinstance(checker, AllowAllNonceReplayChecker):
+                result["hard_fail"].append("AUTHORITY_REPLAY_CHECKER_REQUIRED")
+            elif checker.check(msg.deontic.nonce) is not True:
+                result["hard_fail"].append("AUTHORITY_NONCE_REPLAYED")
 
         return result

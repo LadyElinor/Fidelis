@@ -192,7 +192,7 @@ def test_commit_rejected_for_exact_approval_identity_mismatch():
 def test_commit_rejected_for_external_authority_reference():
     bridge = AttestBridge()
 
-    with pytest.raises(ValueError, match="COMMIT deontic authority\[\] may not use external src: references"):
+    with pytest.raises(ValueError, match=r"COMMIT deontic authority\[\] may not use external src: references"):
         bridge.wrap_runtime_commit(
             runtime_actor="trusted-runtime:orchestrator",
             content={"execute": True},

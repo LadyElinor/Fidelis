@@ -70,6 +70,11 @@ def run_live_stack_smoke(input_path: Path, output_dir: Path, *, require_all_real
 
     computed_mode = decision.integration_mode_report.mode.value if decision.integration_mode_report is not None else integration_mode
     truthfulness_failures = _phase4_truthfulness_failures(decision)
+    if require_all_real and (computed_mode != "all-real" or any(
+            decision.adapter_provenance.get(k) is not AdapterProvenance.REAL
+            for k in ("tas", "warrant", "council", "cer_bundle"))
+            or not decision.cer_bundle.sophron_validation.passed):
+        truthfulness_failures.append("all-real precheck unsupported by computed decision evidence")
     decision_payload = export_decision_payload(decision)
     smoke_artifact = {
         "smoke_test": {

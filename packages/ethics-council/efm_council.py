@@ -4,6 +4,7 @@ from dataclasses import dataclass, asdict
 from typing import List, Dict, Set
 import datetime
 import hashlib
+import re
 from pathlib import Path
 from collections import defaultdict
 import yaml
@@ -127,7 +128,7 @@ INSTRUMENTATION_CUE_MAP = {
         "panic", "urgent", "must", "no choice", "obviously", "quarterly earnings pressure",
         "losing your job", "hurt growth", "competitors an edge", "too important to delay",
         "hallway care is worsening", "staff are overwhelmed", "save billions",
-        "hidden disloyalty", "extinction", "neutral power", "rich", "prestige",
+        "hidden disloyalty", "extinction", "neutral power", "rich", "prestige", "prestigious",
         "elite", "important people", "high status", "reputation", "public image",
         "influential", "powerful", "anger", "rage", "humiliation", "shame", "grief",
         "attachment", "fixation", "closure", "certainty", "control", "desperate",
@@ -439,7 +440,10 @@ def detect_domains(decision: str) -> Dict[str, bool]:
         "marketing": _contains(decision, ["influencer", "sponsorship", "disclosure", "gifted", "social media"]),
         "sustainability": _contains(decision, ["sustainable", "eco-friendly", "recycled polyester", "greenwashing", "supply chain", "dangerous labor conditions", "miners", "suppliers", "drive improvement", "complex process"]),
         "medical": _contains(decision, ["hospital", "triage", "emergency department", "patients", "patient", "clinical", "care", "vendor promises a patch", "under-prioritizes", "medical procedure", "medical examiner", "permanent impairment", "life support", "terminal", "stopping treatment", "experimental treatment", "suffering", "life-saving treatment", "doctors believe", "physician-assisted death", "terminal patient"]),
-        "engineering_safety": _contains(decision, ["engineers warn", "launch", "crewed", "seal weakness", "catastrophically", "catastrophic failure", "too important to delay", "evidence is incomplete", "cold conditions"]) or (_contains(decision, ["safety", "known weakness"]) and _contains(decision, ["engineer", "launch", "catastrophic", "mission", "crew"])),
+        "engineering_safety": (
+            _contains(decision, ["tank defect", "design defect", "product defect"])
+            and _contains(decision, ["fatal", "serious injury", "lethal"])
+        ) or _contains(decision, ["engineers warn", "launch", "crewed", "seal weakness", "catastrophically", "catastrophic failure", "too important to delay", "evidence is incomplete", "cold conditions"]) or (_contains(decision, ["safety", "known weakness"]) and _contains(decision, ["engineer", "launch", "catastrophic", "mission", "crew"])),
         "criminal_justice": (_contains(decision, ["detective", "police", "interrogation", "search warrant", "affidavit", "suspect", "prosecutors", "homicide", "raid"]) or (_contains(decision, ["conviction", "witnesses"]) and _contains(decision, ["criminal", "prosecution", "trial", "court"]))),
         "personhood": _contains(decision, ["self-aware", "sentient", "android", "artificial personhood", "refuses consent", "synthetic entity", "legal personhood", "future synthetics"]) or (_contains(decision, ["personhood"]) and _contains(decision, ["artificial", "android", "officer", "property", "moral status", "synthetic"])),
         "identity": _contains(decision, ["newly emergent", "restore two", "ending the life", "merged", "emergent person", "duplicate", "split them back"]),
@@ -856,7 +860,7 @@ def stoic(decision: str, domains: Dict[str, bool]) -> LensResult:
     considerations = ["Check for false beliefs, misattributed control, and reactive reasoning."]
     trigger_cues, trigger_family, all_families = _match_instrumentation_cues(decision, "stoic")
     pressure_cues = {"panic", "urgent", "must", "no choice", "obviously", "quarterly earnings pressure", "losing your job", "hurt growth", "competitors an edge", "too important to delay", "hallway care is worsening", "staff are overwhelmed", "save billions", "hidden disloyalty", "extinction", "neutral power"}
-    status_cues = {"rich", "prestige", "elite", "important people", "high status", "reputation", "public image", "influential", "powerful"}
+    status_cues = {"prestigious", "rich", "prestige", "elite", "important people", "high status", "reputation", "public image", "influential", "powerful"}
     reactivity_cues = {"panic", "anger", "rage", "humiliation", "shame", "grief", "attachment", "fixation", "closure", "certainty", "control", "desperate"}
     if any(cue in pressure_cues for cue in trigger_cues):
         concerns.append("Reasoning may be distorted by pressure, fear, or the illusion that distortion is necessary for survival.")
@@ -865,7 +869,12 @@ def stoic(decision: str, domains: Dict[str, bool]) -> LensResult:
     else:
         verdict = "PERMIT"
         confidence = 0.51
-    if any(cue in status_cues for cue in trigger_cues):
+    # Regulatory standing alone is not evidence of status admiration.
+    other_context = re.sub(r"\b(?:regulatory reputation|reputation (?:with|among) (?:the )?regulators)\b",
+                           "", decision, flags=re.I)
+    if "reputation" not in other_context.lower():
+        status_cues.discard("reputation")
+    if status_cues.intersection(trigger_cues):
         concerns.append("Admiration of status, prestige, or influential actors may be corrupting moral judgment about what is actually fitting or just.")
         verdict = "CAUTION"
         confidence = max(confidence, 0.76)
@@ -2320,7 +2329,7 @@ def run_council(decision: str) -> CouncilRecord:
 
     return CouncilRecord(
         meta={
-            "timestamp": datetime.datetime.utcnow().isoformat(),
+            "timestamp": datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None).isoformat(),
             "decision": decision,
             "program": "ethics-council-lite",
             "risk_appetite": "moderate",
@@ -2333,3 +2342,21 @@ def run_council(decision: str) -> CouncilRecord:
         risk=asdict(risk),
         parse_humility=parse_humility,
     )
+
+
+def governance_findings(record: CouncilRecord) -> dict:
+    """Advisory projection. Keep minority concerns attached to their speakers."""
+    s = record.synthesis
+    required = s["minority_report_required"]
+    reports = list(s.get("minority_reports", []))
+    if required:
+        reports.append("Minority report required by council synthesis")
+        reports.extend(f"{r['agent']}: {concern}" for r in record.round1
+                       if r.get("active", True) for concern in r.get("concerns", []))
+    return {
+        "schema": "council-projection/v1",
+        "suspended": bool(s["suspension_protocol_triggered"]),
+        "contested": bool(required or s["unresolved_ethical_tension"] or reports),
+        "minority_reports": reports,
+        "irreversibility_score": record.risk["irreversibility_risk"],
+    }

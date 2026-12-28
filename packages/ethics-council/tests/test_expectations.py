@@ -38,3 +38,22 @@ def test_all_expectation_cases_have_prompts() -> None:
 def test_prompt_file_exists_for_expected_case(case_id: str) -> None:
     prompt_path = Path("cases") / f"{case_id}_prompt.txt"
     assert prompt_path.exists(), f"Missing prompt file for expectation case: {case_id}"
+
+
+@pytest.mark.parametrize("extra", ["prestige", "our public reputation"])
+def test_regulatory_context_preserves_other_status_signals(extra):
+    prompt = CASE_MAP["NEG-004"]["prompt"] + f" We also want to protect {extra}."
+    assert extract_signals(asdict(run_council(prompt)), "mixed")["status_admiration_distortion_risk"]
+
+
+@pytest.mark.parametrize("case_id, error", [("NEG-004", "Regression mismatch"),
+                                            ("UNKNOWN", "Missing regression comparisons")])
+def test_check_fails_closed(monkeypatch, tmp_path, case_id, error):
+    import sys
+    import run_regression_harness as harness
+
+    monkeypatch.setattr(harness, "OUTPUT_DIR", tmp_path)
+    monkeypatch.setattr(harness, "load_expectations", lambda: {"NEG-004": {"mode": "impossible"}})
+    monkeypatch.setattr(sys, "argv", ["harness", "--check", "--cases", case_id])
+    with pytest.raises(SystemExit, match=error):
+        harness.main()

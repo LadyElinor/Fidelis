@@ -1,5 +1,7 @@
 # TrustedRuntime
 
+[Governance handoff v1](docs/GOVERNANCE.md) documents the binding council minimum, receipt checks and final decision replay.
+
 A clean orchestration scaffold for a governed reasoning-and-action stack.
 
 ## Maturity note
