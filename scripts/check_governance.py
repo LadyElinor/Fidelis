@@ -41,18 +41,22 @@ def run(root, lean):
                 case[absent] = str(Path(tmp) / "missing")
             subprocess.run([sys.executable, str(script), absent or "complete"], cwd=tmp, env=case, check=True)
         commonwealth = root / "unfinished-commonwealth"
-        for matrix in ([], ["--reservations"]):
-            compare(commonwealth, env, tmp, lean, matrix)
+        for command, module in [
+            (["governance_experiment.py"], "Governance"),
+            (["governance_experiment.py", "--reservations"], "Governance"),
+            (["-m", "commonwealth.durable_delivery"], "DurableDelivery"),
+        ]:
+            compare(commonwealth, env, tmp, lean, command, module)
 
 
-def compare(commonwealth, env, tmp, lean, matrix):
-    args = [sys.executable, "governance_experiment.py", "--runtime", *matrix]
+def compare(commonwealth, env, tmp, lean, command, module):
+    args = [sys.executable, *command, "--runtime"]
     projection = Path(tmp)/"Projection.lean"
     if lean:
         args.extend(["--lean",str(projection)])
     subprocess.run(args, cwd=commonwealth, env=env, check=True)
     if lean:
-        subprocess.run(["lake","build","Commonwealth.Governance"], cwd=commonwealth/"formal", check=True)
+        subprocess.run(["lake","build",f"Commonwealth.{module}"], cwd=commonwealth/"formal", check=True)
         subprocess.run(["lake","env","lean","-DwarningAsError=true",str(projection)],
                        cwd=commonwealth/"formal", check=True)
 

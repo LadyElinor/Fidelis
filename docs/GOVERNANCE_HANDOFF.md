@@ -47,3 +47,11 @@ python scripts/run_component_tests.py --profile all-real
 python scripts/run_runtime_health.py --profile all-real
 python scripts/verify_profile.py all-real
 ```
+
+## December 28, 2026 · Durable delivery
+
+The [runtime](../packages/trusted-runtime/docs/GOVERNANCE.md#durable-reservations-and-uncertain-delivery) now offers an explicit SQLite executor. The bundled tree matches the pinned standalone revision. The reconciliation records retain the predecessor receipts and component-specific differences. The new workshop pin adds 84 comparisons to the two earlier matrices. Run the same governance check above with `--lean`.
+
+In the standalone run with all six sibling paths set, 326 tests passed. Without siblings 287 passed and 39 skipped. Two six-worker races produced one reservation and one simulated provider effect. Abrupt process exits before and after reservation commit distinguished rollback from a surviving key. Crashing before provider contact and losing an acknowledgment after a file-backed effect both left the same local duty open. In a separate delayed-request experiment, the provider honoring a fence allowed one effect. The provider violating it allowed two. The late receipt reopened a dispute.
+
+Only the explicitly configured ledger coordinates workers. Use a single trusted file, pin its identity outside the store, and never replace it with the process-local preview during recovery. Stop writers before rollback and reconcile outstanding attempts and provider records first. A source rollback cannot roll back an external effect. Synthetic callbacks and file-backed effects exercise recovery logic. Live provider guarantees, disaster recovery and production clearance remain outstanding.

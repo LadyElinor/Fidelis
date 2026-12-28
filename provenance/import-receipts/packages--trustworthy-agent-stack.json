@@ -9,15 +9,15 @@
   "upstream_branch": "main",
   "upstream_commit": "3530950fd9467b1cc92704b01a28970f21eb2a93",
   "imported_tree": "bc0ef9d049c4f2ff8542fa1986f2d0b619d06b3b",
-  "manifest_row_digest": "b82591cbfddea52f19d6ab0adbb80e6920cd471afb9f7cd0c7bd59bc9f2d60f1",
-  "fidelis_commit": "0565c479aa125ea2315704811c1d8e3d42db96e9",
-  "imported_at_utc": "2026-12-28T03:58:17Z",
-  "previous_receipt_digest": "cb0ac35159701e1fed02ada193a05f5520d1c0b01d789dabef3ca88b1a8095b7",
+  "manifest_row_digest": "1df52787e3bfbe40b46724dabcb41f3c3b5965dd546d9a87c1b24d804eae2634",
+  "fidelis_commit": "86d97acdbf1b3c88b60f54c6e3b91e1bc1835153",
+  "imported_at_utc": "2026-12-28T13:48:41Z",
+  "previous_receipt_digest": "989bcababbfaee4585eae6d7e18a2d3a01311a64ee9983fe4267daf6871b3821",
   "reconciled_tree": "4422caad5875fd0ed0f31da19cefa0474ad9b4c9",
   "local_delta": [
     ":100644 100644 7a78f7f3b6ff6f57bcb2bfb19890a97b83df2d46 7d52f2f8507a95c536345eb57dabc4cbe4d441f9 M\tREADME.md",
     ":100644 100644 b0845a226128b39c3efb6d8e8dc79065a4171ee6 7212b0383be0e687e590cb0dc294d57d20c26e79 M\tdocs/TRUSTWORTHYAGENTSTACK_VS_DEFENDING_CODE_REFERENCE_HARNESS.md",
     ":100644 100644 f178dea14fcf9928a2be0ab43f68b980263bc874 37bfd27717d75403b1a5d2e2c26b9c0b160fea23 M\tdocs/VITA_M1_1_SPEC.md"
   ],
-  "receipt_digest": "989bcababbfaee4585eae6d7e18a2d3a01311a64ee9983fe4267daf6871b3821"
+  "receipt_digest": "2b490e2a205c170d7512193e60374d46f55d18a99eec86d8f0f75310a674de42"
 }

@@ -9,13 +9,13 @@
   "upstream_branch": "master",
   "upstream_commit": "98e6b266576e5857dbdcdfb9ad24147183ae54c0",
   "imported_tree": "25842046e26a695efd771a0266891a5485010473",
-  "manifest_row_digest": "ec66904bd4a990650c03b62d41f636610005486a8155215ee14a2708411f8eb7",
-  "fidelis_commit": "0565c479aa125ea2315704811c1d8e3d42db96e9",
-  "imported_at_utc": "2026-12-28T03:58:17Z",
-  "previous_receipt_digest": "e1efdcc83530508365282e4de559c8f8fecf3652e86cf303d1964d036f25a9f9",
+  "manifest_row_digest": "89e14556b391e0c9e4ca4e72ec790deaacece308416721065446d552cf990a09",
+  "fidelis_commit": "86d97acdbf1b3c88b60f54c6e3b91e1bc1835153",
+  "imported_at_utc": "2026-12-28T13:48:41Z",
+  "previous_receipt_digest": "c465940b97237e5da459791b5b9b56fa9b2a852ff71db1ef4d34258c3bd92c11",
   "reconciled_tree": "c81a78325aa55118f59a8312d6906f9dd034c747",
   "local_delta": [
     ":100644 100644 51738f3b84fbc0fb8a38aa50bd974a766e009c36 27016b0939db0b6f1a3ebb6edff39d3ce49f5024 M\tREADME.md"
   ],
-  "receipt_digest": "c465940b97237e5da459791b5b9b56fa9b2a852ff71db1ef4d34258c3bd92c11"
+  "receipt_digest": "d8798700854b4cc02fce05ab5a9d28c5c506c7b1153b52f8d10b5153261e7b26"
 }

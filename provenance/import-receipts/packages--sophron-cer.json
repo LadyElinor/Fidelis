@@ -9,10 +9,10 @@
   "upstream_branch": "main",
   "upstream_commit": "7b6be1417c53888729adbc598d671263bba8c28e",
   "imported_tree": "fa7ee9c13c507aa2fbb260a72574f8ff06fd3d75",
-  "manifest_row_digest": "a41c2a98b221ca6fb9d287beca956ff86cd371517902add97a3ed5f54a998212",
-  "fidelis_commit": "0565c479aa125ea2315704811c1d8e3d42db96e9",
-  "imported_at_utc": "2026-12-28T03:58:17Z",
-  "previous_receipt_digest": "de9967c4022d2e20f8718e28904e23cd297c6c0f530a8eff8b3f1eadc88aaf2b",
+  "manifest_row_digest": "fc3e7af16d52d22a707248537d4195d1780447b3645d66d0439a3f832736e96d",
+  "fidelis_commit": "86d97acdbf1b3c88b60f54c6e3b91e1bc1835153",
+  "imported_at_utc": "2026-12-28T13:48:41Z",
+  "previous_receipt_digest": "f0d5eac16bf44ac384e423656910147dbb1c633e70534227d8b004c6b415f30d",
   "reconciled_tree": "5a39596e5e3ce5d0d68f56ff267e5d4678c5971f",
   "local_delta": [
     ":100644 100644 d0268f786cc887cdaf050b7d3dd3b0aa704399b4 db7791db5300c31fa8380c8c6a6cf6be0d4b60ce M\tIMPLEMENTATION_SUMMARY.md",
@@ -22,5 +22,5 @@
     ":100644 100644 2c166efd8584e3b0e70c777722be2b4768218564 0b27f542abe23f003af4a9de941e93addc462e68 M\tpackage-lock.json",
     ":100644 100644 60fb4c80a361c6754376dbb9484b1631ec91f681 277f2e440efd821b4ad9f404956beeb9f6c6adc7 M\tpackage.json"
   ],
-  "receipt_digest": "f0d5eac16bf44ac384e423656910147dbb1c633e70534227d8b004c6b415f30d"
+  "receipt_digest": "1e9e502a423b9824192283467c86cd6b04a2d702f6ba319a44f51f62edddb694"
 }

@@ -1,9 +1,9 @@
 name	prefix	branch	commit	tree	url	imported_at_utc
-TrustedRuntime	packages/trusted-runtime	main	a4f1c2aea0a7c32240b9d117b9381640612dcbaa	3b4a03ad48d1952d8e74ad47cc9ccc1353e0ca60	https://github.com/LadyElinor/TrustedRuntime.git	2026-12-28T03:58:17Z
+TrustedRuntime	packages/trusted-runtime	main	f4fde96781ff27bd76302b9582ea171a3ee60bbb	6b92e3fe592fb9aff6b86bb4c9aab1e95e56de9a	https://github.com/LadyElinor/TrustedRuntime.git	2026-12-28T13:48:41Z
 AConstellation	packages/aconstellation	main	84a01e201b6fbe6aca22cc66ec959fb577de4b53	79c5ba0655eed3cd03d35aaf7f101b0326441398	https://github.com/LadyElinor/AConstellation.git	2026-07-24T00:56:03Z
-AttestAgentConlang	packages/attest-agent-conlang	main	4b3a889ffbc224f37480b670639e9c1107cee08b	d572412bbad186211fa1bf4af4e58778df23b1dd	https://github.com/LadyElinor/AttestAgentConlang.git	2026-12-28T03:58:17Z
-meaning-assay	packages/meaning-assay	master	86a64705f8d3b96c94f3923a7f1258f2c6ef34e4	3543700758e47e55516a95348de78b86e5897080	https://github.com/LadyElinor/meaning-assay.git	2026-12-28T03:58:17Z
-SOPHRON-CER	packages/sophron-cer	main	7b6be1417c53888729adbc598d671263bba8c28e	fa7ee9c13c507aa2fbb260a72574f8ff06fd3d75	https://github.com/LadyElinor/SOPHRON-CER.git	2026-12-28T03:58:17Z
-CER-Telemetry	packages/cer-telemetry	main	b68a19645c805b5a44d5f365a5f9e24cf18092cc	6a06e8a18f71951a1041ac4c161025afb464ae02	https://github.com/LadyElinor/CER-Telemetry.git	2026-12-28T03:58:17Z
-TrustworthyAgentStack	packages/trustworthy-agent-stack	main	3530950fd9467b1cc92704b01a28970f21eb2a93	bc0ef9d049c4f2ff8542fa1986f2d0b619d06b3b	https://github.com/LadyElinor/TrustworthyAgentStack.git	2026-12-28T03:58:17Z
-EthicsCouncil	packages/ethics-council	master	98e6b266576e5857dbdcdfb9ad24147183ae54c0	25842046e26a695efd771a0266891a5485010473	https://github.com/LadyElinor/EthicsCouncil.git	2026-12-28T03:58:17Z
+AttestAgentConlang	packages/attest-agent-conlang	main	4b3a889ffbc224f37480b670639e9c1107cee08b	d572412bbad186211fa1bf4af4e58778df23b1dd	https://github.com/LadyElinor/AttestAgentConlang.git	2026-12-28T13:48:41Z
+meaning-assay	packages/meaning-assay	master	86a64705f8d3b96c94f3923a7f1258f2c6ef34e4	3543700758e47e55516a95348de78b86e5897080	https://github.com/LadyElinor/meaning-assay.git	2026-12-28T13:48:41Z
+SOPHRON-CER	packages/sophron-cer	main	7b6be1417c53888729adbc598d671263bba8c28e	fa7ee9c13c507aa2fbb260a72574f8ff06fd3d75	https://github.com/LadyElinor/SOPHRON-CER.git	2026-12-28T13:48:41Z
+CER-Telemetry	packages/cer-telemetry	main	b68a19645c805b5a44d5f365a5f9e24cf18092cc	6a06e8a18f71951a1041ac4c161025afb464ae02	https://github.com/LadyElinor/CER-Telemetry.git	2026-12-28T13:48:41Z
+TrustworthyAgentStack	packages/trustworthy-agent-stack	main	3530950fd9467b1cc92704b01a28970f21eb2a93	bc0ef9d049c4f2ff8542fa1986f2d0b619d06b3b	https://github.com/LadyElinor/TrustworthyAgentStack.git	2026-12-28T13:48:41Z
+EthicsCouncil	packages/ethics-council	master	98e6b266576e5857dbdcdfb9ad24147183ae54c0	25842046e26a695efd771a0266891a5485010473	https://github.com/LadyElinor/EthicsCouncil.git	2026-12-28T13:48:41Z
