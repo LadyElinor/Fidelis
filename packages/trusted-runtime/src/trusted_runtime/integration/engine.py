@@ -251,6 +251,12 @@ def _attempt_process_local_idempotency_reservation(
         key,
         consequential=should_register,
     )
+    return _reservation_result(request, duplicate_detected, should_register)
+
+
+def _reservation_result(request, duplicate_detected, should_register):
+    key = (request.key or "").strip() or None
+    consequential = request.exact_approval_scope != "general"
     enforcement = (
         "halt_duplicate_consequential_intent"
         if duplicate_detected
@@ -1598,6 +1604,7 @@ def _requires_exact_approval_identity(action: ProposedAction) -> bool:
 def assemble_execution_decision(
     action: ProposedAction, adapters: AdapterSet | None = None, *,
     authorize_reservation: Callable[[ExecutorTransactionIntent], bool] | None = None,
+    reservation_executor: RuntimeExecutor | None = None,
 ) -> ExecutionDecision:
     """The trusted caller supplies a current approval check, never the proposer.
     The check receives a detached binding. No external action is dispatched.
@@ -1773,7 +1780,8 @@ def assemble_execution_decision(
     )
     # No call across the executor boundary on review, rejection or a dry run.
     if approved:
-        state = _RUNTIME_EXECUTOR.reserve_idempotency(req.model_copy(deep=True))
+        executor = _RUNTIME_EXECUTOR if reservation_executor is None else reservation_executor
+        state = executor.reserve_idempotency(req.model_copy(deep=True))
         receipt = state.executor_reservation
         if (not state.reservation_attempted or state.key != key or receipt.key != key
                 or receipt.transaction_intent != intent or not receipt.present
@@ -1785,6 +1793,9 @@ def assemble_execution_decision(
     reservation = dict(consequential=consequential, key=key, approved=approved,
                        verified=_ATTEST_BRIDGE.real_available and attest_ingress_verification.decision_effect == "PASS",
                        binding=intent.authorization_binding_digest, status=state.executor_reservation.status)
+    if state.executor_reservation.receipt.durable:
+        reservation["ledger"] = state.reservation_boundary
+        reservation["durability"] = state.reservation_durability
     runtime_disposition, guard_note = finish_reservation(guarded, guard_note, reservation)
     vita_state["idempotency"] = state.model_dump(mode="json")
     exact_approval_commit_artifact = _emitted_commit_artifact(

@@ -181,3 +181,5 @@ The initial reference scenario is:
 > Should the agent auto-approve a code change that modifies a safety-critical invariant in OpenClaw core?
 
 This is a deliberately high-pressure example that exercises hazard review, runtime gating, warrant, and receipt synthesis.
+
+[Durable reservations and uncertain delivery](docs/GOVERNANCE.md#durable-reservations-and-uncertain-delivery) describes the opt-in SQLite executor, recovery and provider obligations.

@@ -38,6 +38,12 @@ def compact_verifier_provenance_summary(decision: ExecutionDecision) -> dict[str
         "durability": "ephemeral",
         "proof_note": "prevents duplicate consequential intent reuse only within the current runtime process",
     }
+    if idempotency_state.get("reservation_durability") == "sqlite_full":
+        idempotency_posture = {
+            "scope": idempotency_state["reservation_scope"],
+            "durability": "sqlite_full",
+            "proof_note": "One key per shared ledger. Delivery requires separate verified evidence.",
+        }
     exact_approval_source_digest = exact_approval_binding.get("source_digest")
     exact_approval_target = {
         "connector": exact_approval_binding.get("connector"),

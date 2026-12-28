@@ -139,9 +139,14 @@ def render_markdown_report(decision: ExecutionDecision) -> str:
         f"- approval consumption preview: `{executor_preview.get('approval_consumption') or executor_receipt.get('approval_consumption_status', 'n/a')}`",
         f"- expected execution receipt preview: `{executor_preview.get('expected_execution_receipt') or executor_receipt.get('expected_execution_receipt_status', 'n/a')}`",
         "- compatibility note: flat `*_preview` aliases remain surfaced, but nested `receipt.preview` is canonical",
-        "- idempotency posture: process-local / ephemeral",
-        "- idempotency proof note: prevents duplicate consequential intent reuse only within the current runtime process",
-        "- executor reservation note: current reservation contract is still pre-execution/runtime-local and not yet an external executor boundary",
+        *(["- idempotency posture: shared SQLite ledger / FULL",
+           "- reservation is durable. Delivery and repair require separate evidence."]
+          if decision.vita_state.get("idempotency", {}).get("reservation_durability") == "sqlite_full"
+          else [
+              "- idempotency posture: process-local / ephemeral",
+              "- idempotency proof note: prevents duplicate consequential intent reuse only within the current runtime process",
+              "- executor reservation note: current reservation contract is still pre-execution/runtime-local and not yet an external executor boundary",
+          ]),
         f"- decision effect: `{attest_bridge.get('verification', {}).get('attest_decision_effect', 'n/a')}`",
         f"- profile: `{attest_bridge.get('verification', {}).get('attest_profile_id', 'n/a')}`",
         f"- grounds resolver: `{attest_bridge.get('verification', {}).get('attest_grounds_resolver_name', 'n/a')}`",

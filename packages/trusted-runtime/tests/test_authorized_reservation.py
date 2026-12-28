@@ -40,7 +40,8 @@ def test_one_atomic_winner_per_epoch():
     assert duplicates.count(False) == 1 and duplicates.count(True) == 63
 
 
-def test_duplicate_idempotency_key_halts_consequential_reuse(monkeypatch):
+@pytest.mark.parametrize("durable", [False, True])
+def test_duplicate_idempotency_key_halts_consequential_reuse(monkeypatch, durable, tmp_path):
     if not (real_telemetry_stack_available() and meaning_assay_available() and attest_agent_conlang_available()):
         pytest.skip("requires real telemetry, meaning-assay and Attest")
     # Synthetic positive council and ingress verdict. Keep the real policy,
@@ -55,7 +56,17 @@ def test_duplicate_idempotency_key_halts_consequential_reuse(monkeypatch):
     action = proposal()
     binding = e.canonical_action_digest(action)
     approved = lambda intent: intent.authorization_binding_digest == binding
-    executor = Mock(wraps=e.StubRuntimeExecutor())
+    if durable:
+        from trusted_runtime.delivery import DurableExecutor, initialize
+        from trusted_runtime.export import compact_verifier_provenance_summary
+        from trusted_runtime.integration.report import render_markdown_report
+        path = tmp_path / "decisions.db"
+        ledger = initialize(path)
+        def backend():
+            return DurableExecutor(path, ledger, "local", "office",
+                                   authorize=lambda op, t, who: t.binding == binding,
+                                   verify=lambda _: False)
+    executor = Mock(wraps=backend() if durable else e.StubRuntimeExecutor())
     monkeypatch.setattr(e, "_RUNTIME_EXECUTOR", executor)
     for check in (None, lambda _: False, lambda _: 1, lambda _: 1 / 0):
         d = e.assemble_execution_decision(action, authorize_reservation=check)
@@ -68,6 +79,12 @@ def test_duplicate_idempotency_key_halts_consequential_reuse(monkeypatch):
         assert d.vita_state["attest_bridge"]["exact_approval_commit_artifact"]["runtime_disposition"] == result
         event = d.vita_state["guard_event"]
         assert event["reservation"]["status"] == status
+        if durable:
+            assert backend().read(action.idempotency_key).binding == binding
+            assert len(backend().history(action.idempotency_key)) == 1
+            assert event["reservation"]["ledger"] == ledger
+            assert "shared SQLite ledger" in render_markdown_report(d)
+            assert compact_verifier_provenance_summary(d)["idempotency_posture"]["durability"] == "sqlite_full"
         for _ in range(8):
             assert replay_guard(event, d.vita_state["guard_digest"]) == d.runtime_disposition
     assert executor.reserve_idempotency.call_count == 2
