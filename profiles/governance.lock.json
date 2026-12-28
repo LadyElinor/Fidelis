@@ -1,0 +1,34 @@
+{
+  "AttestAgentConlang": {
+    "commit": "a5bf3243c8d200ac73ad195bc89b2e6c8ed86515",
+    "tree": "36727df1f30c0dc2b45907c7456fed2c2323cce9"
+  },
+  "CER-Telemetry": {
+    "commit": "b68a19645c805b5a44d5f365a5f9e24cf18092cc",
+    "tree": "6a06e8a18f71951a1041ac4c161025afb464ae02"
+  },
+  "EthicsCouncil": {
+    "commit": "98e6b266576e5857dbdcdfb9ad24147183ae54c0",
+    "tree": "25842046e26a695efd771a0266891a5485010473"
+  },
+  "SOPHRON-CER": {
+    "commit": "7b6be1417c53888729adbc598d671263bba8c28e",
+    "tree": "fa7ee9c13c507aa2fbb260a72574f8ff06fd3d75"
+  },
+  "TrustedRuntime": {
+    "commit": "3b05726c99030bb3a031bd0c55a153d8494986da",
+    "tree": "6f56157052bec8600069287547b576b2ae8a361d"
+  },
+  "TrustworthyAgentStack": {
+    "commit": "3530950fd9467b1cc92704b01a28970f21eb2a93",
+    "tree": "bc0ef9d049c4f2ff8542fa1986f2d0b619d06b3b"
+  },
+  "meaning-assay": {
+    "commit": "86a64705f8d3b96c94f3923a7f1258f2c6ef34e4",
+    "tree": "3543700758e47e55516a95348de78b86e5897080"
+  },
+  "unfinished-commonwealth": {
+    "commit": "e03bc5c80d983c253c71655203ebdbbf81f358dc",
+    "tree": "5f8ac6d5bf33e52e1b5af031461c866ff3c8c06f"
+  }
+}

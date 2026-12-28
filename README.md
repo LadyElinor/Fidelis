@@ -1,5 +1,7 @@
 # Fidelis
 
+[Live governance check](docs/GOVERNANCE_HANDOFF.md) exercises pinned upstream versions independently of the historical imports.
+
 **Research-grade monorepo infrastructure for governed agent reasoning, enforcement, evidence, and epistemic assay.**
 
 Fidelis consolidates the LadyElinor governed-agent cluster into one reproducible workspace while preserving the independence of its authorities. The repository is physically unified; ethics, warrant, enforcement, communication, telemetry, and validation remain separate packages with explicit contracts and receipts.
